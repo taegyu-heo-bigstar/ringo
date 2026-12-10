@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.env
+.env.*
+!.env.example
+runtime/
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.key
+*.pem
+frontend/node_modules/
+frontend/vendor/
+frontend/icons/*.png

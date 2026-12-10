@@ -1,0 +1,9 @@
+{
+  "name": "shinigami-no-ringo-frontend",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "hls.js": "1.7.4"
+  }
+}

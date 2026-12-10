@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#121212">
+<title>Shinigami no Ringo</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/css/style.css">
+<script defer src="/vendor/hls.min.js"></script>
+<script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<header><img src="/icons/icon-192.png" alt="" width="36" height="36"><div><h1>SHINIGAMI NO RINGO</h1><small>Private camera monitoring · 0.0.1</small></div><span id="connection" role="status">Checking…</span></header>
+<nav aria-label="Main navigation">
+<button data-page="monitor" aria-current="page">Monitor</button>
+<button data-page="shinigami">Shinigami</button>
+<button data-page="death-note">Death Note</button>
+<button data-page="settings">Settings</button>
+</nav>
+<main>
+<p id="notice" role="status" aria-live="polite"></p>
+<section id="monitor">
+<h2>Monitor</h2>
+<div class="toolbar"><label>Shinigami <select id="camera-select"></select></label><label>Protocol <select id="protocol-select"></select></label><button id="refresh-monitor">Refresh</button></div>
+<div class="screen"><video id="video" muted playsinline></video><p id="play-status" role="status">Ready</p></div>
+<div class="toolbar"><button id="play">Play</button><button id="stop">Stop</button><button id="fullscreen">Fullscreen</button><button id="toggle-stats">Statistics</button></div>
+<pre id="stats" hidden></pre>
+</section>
+<section id="shinigami" hidden>
+<div class="heading"><h2>Shinigami</h2><button id="new-camera">Summon</button><button id="refresh-cameras">Refresh</button></div>
+<div id="camera-list" class="camera-list"></div>
+<form id="camera-form" hidden>
+<h3 id="form-title">Summon a Shinigami</h3>
+<input id="edit-id" type="hidden">
+<div class="fields">
+<label>Name <input id="name" maxlength="32" pattern="[a-z0-9][a-z0-9\-]{0,31}" placeholder="Automatic name"></label>
+<label>Camera device <select id="device" required></select></label>
+<label>Description <input id="description" maxlength="1000"></label>
+<label>Width <input id="width" type="number" min="2" max="7680" step="2" value="1280" required></label>
+<label>Height <input id="height" type="number" min="2" max="4320" step="2" value="720" required></label>
+<label>FPS <input id="fps" type="number" min="1" max="120" value="30" required></label>
+<label>Codec <select id="codec"><option value="h264">H.264</option></select></label>
+<label>Bitrate (kbps) <input id="bitrate" type="number" min="1" max="100000" value="2000"></label>
+<label>GOP (frames) <input id="gop" type="number" min="1" max="1200" placeholder="Auto"></label>
+<label class="check"><input id="enabled" type="checkbox" checked> Enabled</label>
+</div>
+<p class="muted">지원 해상도와 FPS는 실제 카메라 및 FFmpeg 실행에 따라 달라집니다.</p>
+<div class="toolbar"><button id="save-camera" type="submit">Summon</button><button id="cancel-camera" type="button">Cancel</button></div>
+</form>
+<pre id="camera-detail" hidden></pre>
+</section>
+<section id="death-note" hidden>
+<h2 class="note-title">D E A T H &nbsp; N O T E</h2>
+<p class="muted">논리적 영상 재생 세션 · 종료 시각과 접속 주체는 확인 가능한 범위에서 기록합니다.</p>
+<div class="toolbar">
+<label>Shinigami <select id="filter-camera"></select></label>
+<label>IP <input id="filter-ip" placeholder="100.x.x.x"></label>
+<label>Status <select id="filter-status"><option value="">All</option><option>ACTIVE</option><option>CLOSED</option><option>TIMEOUT</option><option>ERROR</option><option>UNKNOWN</option></select></label>
+<label>Protocol <select id="filter-protocol"><option value="">All</option><option>HLS</option><option>LL-HLS</option><option>WebRTC</option></select></label>
+<label>From <input id="filter-from" type="datetime-local"></label><label>To <input id="filter-to" type="datetime-local"></label>
+<button id="refresh-history">Search / Refresh</button></div>
+<div class="table-scroll"><table><thead><tr><th>IP</th><th>Shinigami</th><th>Protocol</th><th>Time of Entry</th><th>Time of Death</th><th>Duration</th><th>Status</th><th>Cause of Death</th><th>Details</th></tr></thead><tbody id="history"></tbody></table></div>
+<div class="toolbar"><button id="prev-history">Previous</button><span id="page-number"></span><button id="next-history">Next</button></div>
+<pre id="history-detail" hidden></pre>
+</section>
+<section id="settings" hidden><h2>Settings</h2><div class="fields"><label>Default Shinigami <select id="default-camera"></select></label><label>Preferred Protocol <select id="default-protocol"></select></label><label class="check"><input id="default-stats" type="checkbox"> Show statistics</label></div><button id="save-settings">Save</button><p class="muted">설정은 이 브라우저에만 저장됩니다. 네트워크 및 보안 설정은 Host에서 관리합니다.</p></section>
+</main>
+<footer>Local-first · No cloud video storage</footer>
+</body>
+</html>

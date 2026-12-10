@@ -1,0 +1,39 @@
+# MediaMTX 1.22.x baseline. Keep all HTTP and RTSP listeners local.
+logLevel: info
+logDestinations: [stdout]
+api: true
+apiAddress: 127.0.0.1:9997
+metrics: false
+pprof: false
+playback: false
+rtsp: true
+rtspAddress: 127.0.0.1:8554
+rtspTransports: [tcp]
+rtspEncryption: "no"
+rtmp: false
+hls: true
+hlsAddress: 127.0.0.1:8888
+hlsEncryption: false
+hlsVariant: lowLatency
+hlsSegmentCount: 7
+hlsSegmentDuration: 1s
+hlsPartDuration: 200ms
+hlsDirectory: ""
+webrtc: false
+webrtcAddress: 127.0.0.1:8889
+srt: false
+moq: false
+authMethod: internal
+authInternalUsers:
+  - user: any
+    ips: ["127.0.0.1", "::1"]
+    permissions:
+      - action: publish
+        path: '~^live/camera-[1-9][0-9]*$'
+      - action: read
+        path: '~^live/camera-[1-9][0-9]*$'
+      - action: api
+paths:
+  "~^live/camera-[1-9][0-9]*$":
+    source: publisher
+    record: false
