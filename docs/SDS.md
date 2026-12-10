@@ -379,6 +379,18 @@ PWA: manifest.json, 192×192 및 512×512 아이콘, HTTPS, standalone. 초기 S
 - 입력 검증, SQL Injection/명령어 삽입/HTML Injection 방지, 내부 오류 정보 제한.
 - 초기 TLS: Client → Serve → Nginx. 추후: Client → Tailscale → 자체 Proxy(Private CA) → 서비스. 신원 확인 방식 변경 필요. 기존 공개 CT 로그 기록은 제거되지 않는다.
 
+### 10.7 선택적 애플리케이션 암호화 계층 (P3)
+
+기존 WireGuard와 TLS/DTLS-SRTP 위에 독립 키 기반의 애플리케이션 암호화를 선택적으로 도입하기 위한 확장 경계를 정의한다. 초기 MVP는 추가 암호화 OFF이며 기존 네트워크 및 전송 암호화는 유지한다.
+
+송신: Capture/Encoding → Media Server → 프로토콜별 Encryption Adapter → TLS/SRTP → WireGuard. 수신은 역순의 Decryption Adapter → Player. 이는 논리적 예시이며 MediaMTX 자체를 신뢰 경계 밖에 두려면 암호화 위치를 MediaMTX 이전으로 이동하고 호환성을 별도 검증해야 한다.
+
+공통 인터페이스: CryptoProvider, EncryptionAdapter, DecryptionAdapter, KeyManager, NonceManager, EncryptionPolicy. AES-256-GCM 후보를 검토하되 실제 wire format은 프로토콜별 표준을 우선한다. HLS AES-128-CBC와 WebRTC SFrame은 서로 다른 프로파일이다. 일반 H.264 스트림에 임의 암호문을 삽입하지 않는다.
+
+키의 독립적인 등록·배포·회전·폐기 및 동일 키 내 nonce 유일성을 보장해야 하며, REQUIRED 모드에서는 미지원 또는 인증 오류 시 평문으로 자동 전환하지 않는다. 브라우저 코드의 신뢰성과 서버의 평문 접근 범위를 명시한다.
+
+상세 모듈 계약, 디렉터리, 신뢰 경계, 프로토콜별 삽입점, 보안 시험 CT-001~010은 [CRYPTO.md](CRYPTO.md)를 따른다. 이번 개정에서 데이터베이스 스키마, 기본 포트, 전송 프로토콜, 초기 구현 동작은 변경하지 않는다.
+
 ## 11. 설정 관리
 
 | 정보 | 기준 저장소 |
@@ -534,6 +546,8 @@ RTSP/TCP, RTSP/UDP, HLS, LL-HLS, WebRTC를 동일 영상 입력 및 인코딩 �
 5. 성능 및 안정성: 비교 시험, 최종 프로토콜, 복구, 장시간 시험, 미사용 리스너 비활성화.
 6. 운영 및 보안: Diagnostics, 자동 복구, Private CA, 필요 시 GStreamer/go2rtc.
 
+7. 선택적 미디어 암호화(P3): 독립 키 관리 및 호환 가능한 표준 프로파일 선정, 암호화 어댑터 구현, 무결성·재전송·성능 시험. 기본 OFF 유지.
+
 ## 17. 아키텍처 결정 기록
 
 | ADR | 결정 |
@@ -556,9 +570,13 @@ RTSP/TCP, RTSP/UDP, HLS, LL-HLS, WebRTC를 동일 영상 입력 및 인코딩 �
 | ADR-016 | Diagnostics P2 |
 | ADR-017 | 논리 세션과 미디어 로그 분리 |
 
+| ADR-018 | 선택적 애플리케이션 암호화 경계 및 독립적 키 관리 (P3, 초기 OFF) |
+
 ## 18. 미확정 사항
 
 Host OS, 카메라 식별, 최종 코덱·프로토콜·인코딩 설정, 미디어 서버 최종 선택, Docker 여부, 원본 IP 전달, 미디어 세션 매핑, Private CA 구현체, 로그 보관 기간. FastAPI/sqlite3, ID 기반 경로, Heartbeat 및 포트 수치는 잠정 설계값이다. 실제 구현 및 테스트를 아직 수행하지 않았다.
+
+추가 암호화의 프로파일, 삽입 위치, 독립적 키 수립 방식 및 브라우저 신뢰 모델은 미확정이다.
 
 ## 19. 참고 자료
 - [SRS](SRS.md), [FDS](FDS.md), [UID](UID.md), [ERD](ERD.md)
@@ -584,3 +602,4 @@ Host OS, 카메라 식별, 최종 코덱·프로토콜·인코딩 설정, 미디
 | 버전 | 작성일 | 변경 사항 |
 |---|---|---|
 | 0.0.1 | 2026-12-10 | 초기 설계 및 주요 다이어그램 |
+| 0.0.1 | 2026-12-10 | 추가 암호화 확장 경계, ADR-018 및 Phase 7 추가 |
