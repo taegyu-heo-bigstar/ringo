@@ -105,6 +105,10 @@ erDiagram
 
 테이블 2개, 컬럼 30개. 실제 DDL 및 수집 가능 필드의 제약은 구현 시 검증한다.
 
+## 컨테이너 저장소
+
+Compose에서는 기존 두 테이블과 스키마를 그대로 유지하며 snr-runtime Named Volume의 /app/runtime/data/shinigami.db에 저장한다. 데이터베이스 외부 게시 없음. 백업은 [운영 가이드](guides/operation.ko.md), 배포는 [DEPLOYMENT](DEPLOYMENT.md) 참조.
+
 ## 참고
 - https://www.sqlite.org/lang_createtable.html
 - https://www.sqlite.org/foreignkeys.html

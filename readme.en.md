@@ -6,104 +6,81 @@
 >
 > Now you can watch your Shinigami through your very own Note.
 
-A lightweight, privacy-focused, self-hosted camera monitoring system.
+A lightweight, privacy-focused, self-hosted camera monitoring system for PC and mobile.
 
 **Version: 0.0.1 · Development preview**
 
 ## Features
 
-- Monitor: browser-based live playback via HLS/LL-HLS.
-- Shinigami: register, configure, enable and disable camera devices.
-- Death Note: SQLite-backed playback session history. Cause of death: Heart Attack.
-- Local-first PWA assets, Tailscale access, no cloud video storage.
-- WebRTC/WHEP adapter is experimental and disabled by default.
-- Optional independent application encryption is designed, not implemented.
+- Monitor: browser-based HLS/LL-HLS live video.
+- Shinigami: register, configure, enable and disable cameras.
+- Death Note: SQLite-backed playback session estimates; cause of death: Heart Attack.
+- Shared responsive browser/PWA client for PC and mobile.
+- Docker Compose deployment, local assets, no cloud video storage.
+- Tailscale on the Host and remote clients; HTTPS via Serve.
+- WebRTC/WHEP is experimental and disabled; independent media encryption is designed, not implemented.
 
 ## Architecture
 
-Camera → FFmpeg → MediaMTX → Browser Player
+Camera → FFmpeg (backend container) → MediaMTX → Nginx gateway → Browser
 
-Control: Browser → Tailscale Serve → Nginx → FastAPI → SQLite
+Control: Browser → Tailscale Serve (Host) → Nginx → FastAPI → SQLite
 
-The management API does not relay video. See [SDS](docs/SDS.md) for the design.
+Three services share a dedicated network namespace; only Host loopback TCP 8080 is published. SQLite and capture logs reside in the named runtime volume. See [SDS](docs/SDS.md).
 
-## Local development
+## Quick start (local synthetic video only)
 
-Prerequisites: Python 3.11+, Node.js/npm (asset preparation only), FFmpeg with libx264, MediaMTX 1.22.x, Nginx with auth_request. Linux and Windows camera discovery are initial targets; real hardware compatibility has not been verified.
-
-Run from the repository root.
+Prerequisites: Git, Docker Engine 28+ or current Docker Desktop with Linux containers, Docker Compose v2 (2.20+ recommended). No host Python, Node.js, FFmpeg or Nginx installation is required.
 
 ```bash
 git clone -b dev https://github.com/taegyu-heo-bigstar/shinigami-no-ringo.git
 cd shinigami-no-ringo
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
-npm install --prefix frontend
-python scripts/setup_assets.py
+cp .env.example .env
 ```
 
-On Windows PowerShell, activate using `.venv\Scripts\Activate.ps1` or directly use the virtual environment's Python.
+On PowerShell use `Copy-Item .env.example .env` instead of cp. In .env explicitly set:
 
-Start MediaMTX in one terminal:
+```dotenv
+SNR_LOCAL_DEV=1
+SNR_ENABLE_TEST_SOURCE=1
+```
 
 ```bash
-mediamtx config/mediamtx.yml
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
 ```
 
-Start the API in another terminal (local development only):
+Open http://127.0.0.1:8080. Summon the synthetic source in Shinigami, select it in Monitor, then press Play.
+
+**Never expose local development mode through Tailscale Serve or a public interface.** Stop it with `docker compose down` (data persists).
+
+## Installation and operation
+
+| Task | Guide |
+|---|---|
+| Docker installation, local setup, Linux camera mapping, Windows limitations | [Installation](docs/guides/installation.en.md) |
+| Remote access, Tailscale, lifecycle, logs, backup and tests | [Operation](docs/guides/operation.en.md) |
+| Native installation (including Windows DirectShow alternative) | [Native guide](docs/guides/native.en.md) |
+
+Linux rootful Docker can map an explicit V4L2 device using compose.camera.yaml. Windows Docker Desktop does not automatically expose native DirectShow devices to Linux containers; use the synthetic source or the native alternative unless USB/IP has been verified. PC/mobile clients only require a browser and Tailscale for remote access.
+
+## Development and verification
 
 ```bash
-SNR_LOCAL_DEV=1 SNR_ENABLE_TEST_SOURCE=1 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-proxy-headers
+docker compose --profile test run --build --rm --no-deps test
 ```
 
-PowerShell equivalent:
+This runs backend tests using simulated capture devices; it does not validate browser playback or physical cameras. Docker builds, runtime smoke tests and real Tailnet integration have not yet been executed in the authoring environment.
 
-```powershell
-$env:SNR_LOCAL_DEV="1"
-$env:SNR_ENABLE_TEST_SOURCE="1"
-python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-proxy-headers
-```
-
-Start Nginx with the repository as its prefix (absolute path ending in a separator):
-
-```bash
-nginx -p "$PWD/" -c config/nginx.conf -t
-nginx -p "$PWD/" -c config/nginx.conf
-```
-
-PowerShell: `nginx -p "$($PWD.Path)/" -c config/nginx.conf`.
-
-Open http://127.0.0.1:8080. In Shinigami, summon the synthetic test source or an available camera, then select it in Monitor and press Play. Default LL-HLS is a provisional profile. Stop Nginx with the same prefix and `-s stop`; stop Uvicorn and MediaMTX in their terminals. Runtime files are ignored by Git.
-
-**Never expose a local-development instance to a network or use Tailscale Serve with SNR_LOCAL_DEV=1.**
-
-## Remote access (deployment checklist; not yet integration-tested)
-
-- Disable local development and test source. Set SNR_OWNER_LOGIN to the exact Tailscale user login and SNR_PUBLIC_ORIGIN to the HTTPS Serve URL.
-- Keep API/Nginx/MediaMTX HTTP and RTSP listeners on loopback. Run Uvicorn with one worker and --no-proxy-headers. Do not publish those ports.
-- Configure Tailscale Grants to restrict access to your authorized devices; remove overly broad allow rules. Verify IPv4/IPv6 firewall exposure.
-- Only after checking the policy, use `tailscale serve --bg http://127.0.0.1:8080`. Do not enable Funnel.
-- Nginx passes Serve's identity header to FastAPI. A trusted local Host is assumed. Verify unauthorized access and header spoofing tests before relying on remote deployment.
-- Raw forwarded IPs are deliberately not trusted by default; unavailable IP and device identity are recorded as unknown.
-- WebRTC is disabled by default. Enabling it requires explicit Tailnet-only ICE listener/address, firewall and WHEP proxy interoperability verification. Native RTSP is loopback-only in the baseline.
-
-## Tests
-
-```bash
-python -m pytest -q
-```
-
-The test suite uses simulated capture devices; it does not prove physical-camera, browser, Tailscale or MediaMTX integration. Test execution results have not been established for this preview.
-
-## Documentation
+## Design documents
 
 [SRS](docs/SRS.md) · [FDS](docs/FDS.md) · [SDS](docs/SDS.md) · [ERD](docs/ERD.md) · [UID](docs/UID.md) · [Encryption design](docs/CRYPTO.md)
 
 ## Limitations
 
-Initial implementation; platform-specific device capability probing, reliable IP/device identity mapping, full protocol benchmarks, operational diagnostics, complete playback recovery and independent media encryption remain pending. Session history is a client-reported playback estimate, not a complete media-access audit. No production security validation has been performed.
+The default container profile uses LL-HLS with CPU H.264 encoding. WebRTC, external RTSP/UDP, GPU acceleration, camera capability discovery, reliable client IP/device mapping, complete diagnostics, independent encryption and production security validation remain pending. Session history is a client-reported playback estimate, not a complete access audit.
 
 ## License
 
-[MIT](LICENSE). Third-party components are subject to their respective licenses.
+[MIT](LICENSE). Third-party components have their own licenses.

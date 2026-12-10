@@ -45,8 +45,9 @@
 | Network | Tailscale | 채택 |
 | HTTPS | Tailscale Serve | 초기 채택 |
 | Diagnostics | psutil 등 | 단계적 적용 |
+| Deployment | Docker Compose v2, Docker Engine 28+ | 기본 Host 배포; 실환경 검증 필요 |
 
-보류: go2rtc(비교 또는 MSE 필요 시), GStreamer(추후 수집 구현체), Private CA(추후 TLS 이전), Caddy(필요 시), Docker(Host 장치 접근 검증 후), SQLAlchemy(복잡성 증가 시), Tor(별도 접근 경로 필요 시).
+보류: go2rtc(비교 또는 MSE 필요 시), GStreamer(추후 수집 구현체), Private CA(추후 TLS 이전), Caddy(필요 시), SQLAlchemy(복잡성 증가 시), Tor(별도 접근 경로 필요 시).
 
 ## 3. 시스템 아키텍처
 
@@ -83,6 +84,10 @@ flowchart TB
 영상 경로: Camera → FFmpeg → MediaMTX → Client Player → Display. 영상 데이터는 FastAPI 및 SQLite를 경유하지 않는다.
 제어 경로: Client → Tailscale → Serve → Nginx → FastAPI → Service → Repository → SQLite.
 HLS/LL-HLS 및 WebRTC 시그널링은 HTTP 프록시 경유, WebRTC 미디어는 별도 Tailnet 경로, RTSP 시험은 승인된 TCP/UDP 경로를 이용한다.
+
+### 3.1 컨테이너 배포
+
+Docker Compose를 기본 배포 방식으로 적용한다. Tailscale/Serve는 Host에서 실행하며, gateway(Nginx), backend(FastAPI/FFmpeg/SQLite), mediamtx 컨테이너는 gateway의 전용 네트워크 네임스페이스를 공유한다. 기존 loopback 통신 및 미디어 발행 계약을 유지하며 Backend는 여전히 단일 프로세스 모듈러 모놀리스다. 별도 test 프로파일은 운영 데이터 없이 pytest를 실행한다. 상세 배포 명세: [DEPLOYMENT](DEPLOYMENT.md).
 
 ## 4. 백엔드 상세 설계
 
@@ -350,16 +355,16 @@ PWA: manifest.json, 192×192 및 512×512 아이콘, HTTPS, standalone. 초기 S
 | 서비스 | 포트 예시 | 접근 범위 |
 |---|---|---|
 | Tailscale Serve | TCP 443 | 승인 Tailnet |
-| Nginx | TCP 8080 | Loopback |
+| Nginx | TCP 8080 | 컨테이너 :8080, Host 127.0.0.1:8080만 게시 |
 | FastAPI | TCP 8000 | Loopback |
 | MediaMTX RTSP | TCP 8554 | 기본 Loopback |
 | MediaMTX HLS | TCP 8888 | Loopback |
-| MediaMTX WebRTC HTTP | TCP 8889 | Loopback |
-| MediaMTX WebRTC Media | UDP 8189 | 승인 Tailnet |
+| MediaMTX WebRTC HTTP | TCP 8889 | 기본 Compose 비활성화 |
+| MediaMTX WebRTC Media | UDP 8189 | 기본 Compose 미게시, 후속 시험 전용 |
 | MediaMTX Control API | TCP 9997 | Loopback |
 | SQLite | 없음 | 로컬 파일 |
 
-외부 RTSP 및 UDP 시험용 추가 리스너는 시험 설정에서만 활성화. 미사용 포트 비활성화.
+Compose의 FastAPI 및 MediaMTX 리스너는 공유 네임스페이스 내부 루프백이며 Host에 게시하지 않는다. 기본 프로파일은 LL-HLS/RTSP TCP 내부 발행만 활성화한다. 외부 RTSP 및 WebRTC/UDP 시험은 별도 검증된 배포 프로파일 필요. 미사용 포트 비활성화. Docker 네임스페이스 내부 및 Host 로컬 프로세스는 신뢰 경계 내에 있으며 다른 컨테이너의 네트워크 연결을 금지한다.
 
 | Nginx 경로 | 대상 |
 |---|---|
@@ -398,8 +403,8 @@ PWA: manifest.json, 192×192 및 512×512 아이콘, HTTPS, standalone. 초기 S
 | 카메라 등록·인코딩 설정 | SQLite |
 | 미디어 서버 전역 설정 | mediamtx.yml |
 | 네트워크 접근 정책 | Tailscale |
-| 프록시 | nginx.conf |
-| 백엔드 전역 설정 | 환경변수 및 설정 파일 |
+| 프록시 | nginx.docker.conf (Compose), nginx.conf (네이티브) |
+| 백엔드 전역 설정 | Compose 환경변수(.env) 및 설정 파일 |
 | 클라이언트 환경 설정 | localStorage |
 | 런타임 상태 | 프로그램 및 메모리 |
 | 시험 결과 | CSV/JSON |
@@ -413,6 +418,10 @@ shinigami-no-ringo/
 ├── README.md
 ├── LICENSE
 ├── .gitignore
+├── Dockerfile
+├── compose.yaml
+├── compose.camera.yaml
+├── .dockerignore
 ├── .env.example
 ├── pyproject.toml
 ├── docs/
@@ -475,6 +484,9 @@ shinigami-no-ringo/
 
 ## 13. 운영 및 장애 복구
 
+Compose 기본 실행: Dockerfile의 gateway/backend 대상 빌드, gateway → MediaMTX → backend 시작. backend는 Control API 준비를 확인한 뒤 Uvicorn을 시작한다. Healthcheck는 gateway/API와 미디어 서버 응답을 검증하되 실제 영상 출력은 보증하지 않는다. gateway 교체 시 전체 스택 down/up을 사용하고 Named Volume을 보존한다. Linux 물리 카메라는 compose.camera.yaml로 명시적 매핑한다. Windows/macOS Docker Desktop은 합성 영상 기준이며 네이티브 장치 연결은 별도 검증한다. 아래 일반적인 생명주기 설명은 네이티브 구성에도 적용된다.
+
+
 실행 순서: Tailscale 확인 → 설정 검증 → MediaMTX → FastAPI/DB 초기화 → 활성 카메라 조회 → FFmpeg → Nginx → Serve 확인 → 준비 상태 검증.
 종료: 신규 요청 제한 → 세션 종료 → FFmpeg 종료 → FastAPI 종료 → MediaMTX 종료 → Nginx 종료. 다른 서비스가 사용 중인 Tailscale은 임의 중단하지 않는다.
 재시작: 미완료 세션 정리(UNKNOWN/TIMEOUT), 활성 카메라 설정으로 수집 재구성.
@@ -491,10 +503,12 @@ shinigami-no-ringo/
 | 시스템 재시작 | 설정 복원 및 세션 정리 |
 
 ## 14. 로깅 및 개인정보
-backend.log(실행/오류), capture.log(수집/인코딩), mediamtx.log(전송/연결), nginx-access.log(HTTP 요청), nginx-error.log(프록시 오류).
-Death Note 논리 세션은 SQLite에 별도 보관. 로그는 Host 내부 저장, 30일 보관 잠정 제안. Git 제외: DB/WAL, runtime/, 실제 환경변수, 개인키, 실행 로그, 영상, 개인정보 포함 시험 결과. 예제 설정 및 마이그레이션은 Git 관리.
+Compose에서는 FastAPI, MediaMTX, Nginx의 stdout/stderr를 Docker local 로그 드라이버로 수집한다. 카메라별 FFmpeg 로그 및 SQLite는 snr-runtime Named Volume의 /app/runtime에 저장한다. 네이티브 실행은 기존 로컬 로그 경로를 사용한다.
+Death Note 논리 세션은 SQLite에 별도 보관. 로그는 Host 내부 저장, 30일 보관 잠정 제안(FFmpeg 파일 로그 자동 정리는 아직 미구현, 컨테이너 로그는 크기 기반 회전). Git 제외: DB/WAL, runtime/, 실제 환경변수, 개인키, 실행 로그, 영상, 개인정보 포함 시험 결과. 예제 설정 및 마이그레이션은 Git 관리.
 
 ## 15. 시험 설계
+
+Compose 검증 항목: 구성 해석, 이미지 빌드, 컨테이너 상태, 합성 영상, Linux V4L2, 영속 볼륨, 포트 격리, 비인가 접근 차단, PC/모바일 재생. 테스트는 docker compose --profile test run --build --rm --no-deps test로 실행하며 실제 미디어 및 보안 시험과 구분한다. 현재 실행 검증은 미수행이다.
 
 | ID | 단위 시험 |
 |---|---|
@@ -569,16 +583,22 @@ RTSP/TCP, RTSP/UDP, HLS, LL-HLS, WebRTC를 동일 영상 입력 및 인코딩 �
 | ADR-015 | 복수 등록, 초기 단일 영상 재생 |
 | ADR-016 | Diagnostics P2 |
 | ADR-017 | 논리 세션과 미디어 로그 분리 |
-
 | ADR-018 | 선택적 애플리케이션 암호화 경계 및 독립적 키 관리 (P3, 초기 OFF) |
+
+| ADR-019 | Docker Compose 기본 배포, 네이티브 대체 경로 유지 |
+| ADR-020 | 공유 전용 네트워크 네임스페이스 및 Host Tailscale, 루프백 포트 게시 |
 
 ## 18. 미확정 사항
 
-Host OS, 카메라 식별, 최종 코덱·프로토콜·인코딩 설정, 미디어 서버 최종 선택, Docker 여부, 원본 IP 전달, 미디어 세션 매핑, Private CA 구현체, 로그 보관 기간. FastAPI/sqlite3, ID 기반 경로, Heartbeat 및 포트 수치는 잠정 설계값이다. 실제 구현 및 테스트를 아직 수행하지 않았다.
+Host OS, 카메라 식별, 최종 코덱·프로토콜·인코딩 설정, 미디어 서버 최종 선택, Docker 실환경 호환성 및 물리 장치 접근, 원본 IP 전달, 미디어 세션 매핑, Private CA 구현체, 로그 보관 기간. FastAPI/sqlite3, ID 기반 경로, Heartbeat 및 포트 수치는 잠정 설계값이다. MVP 및 Docker 구성 파일은 구현되었으나 실제 구동·통합 테스트는 아직 수행하지 않았다.
 
 추가 암호화의 프로파일, 삽입 위치, 독립적 키 수립 방식 및 브라우저 신뢰 모델은 미확정이다.
 
 ## 19. 참고 자료
+- [컨테이너 배포 명세](DEPLOYMENT.md)
+- [설치 가이드](guides/installation.ko.md), [운영 가이드](guides/operation.ko.md)
+- https://docs.docker.com/reference/compose-file/workload-spec/
+- https://docs.docker.com/engine/network/port-publishing/
 - [SRS](SRS.md), [FDS](FDS.md), [UID](UID.md), [ERD](ERD.md)
 - https://mediamtx.org/docs/kickoff/introduction
 - https://mediamtx.org/docs/references/configuration-file
@@ -603,3 +623,4 @@ Host OS, 카메라 식별, 최종 코덱·프로토콜·인코딩 설정, 미디
 |---|---|---|
 | 0.0.1 | 2026-12-10 | 초기 설계 및 주요 다이어그램 |
 | 0.0.1 | 2026-12-10 | 추가 암호화 확장 경계, ADR-018 및 Phase 7 추가 |
+| 0.0.1 | 2026-12-10 | Docker Compose 기본 배포 및 운영·보안 설계 갱신(ADR-019~020) |

@@ -1,0 +1,90 @@
+name: shinigami-no-ringo
+
+services:
+  # Owns the shared network namespace. Only its HTTP gateway is published.
+  gateway:
+    build:
+      context: .
+      target: gateway
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - snr
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging: &logs
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  mediamtx:
+    image: bluenviron/mediamtx:1.22.1
+    network_mode: "service:gateway"
+    depends_on:
+      gateway:
+        condition: service_started
+        restart: true
+    volumes:
+      - ./config/mediamtx.yml:/mediamtx.yml:ro
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    logging: *logs
+
+  backend:
+    build:
+      context: .
+      target: backend
+    network_mode: "service:gateway"
+    depends_on:
+      gateway:
+        condition: service_started
+        restart: true
+      mediamtx:
+        condition: service_started
+        restart: true
+    environment:
+      SNR_LOCAL_DEV: "${SNR_LOCAL_DEV:-0}"
+      SNR_OWNER_LOGIN: "${SNR_OWNER_LOGIN:-}"
+      SNR_PUBLIC_ORIGIN: "${SNR_PUBLIC_ORIGIN:-}"
+      SNR_ENABLE_TEST_SOURCE: "${SNR_ENABLE_TEST_SOURCE:-0}"
+      # Keep the reported protocol aligned with the baseline MediaMTX config.
+      SNR_HLS_PROTOCOL: "LL-HLS"
+      SNR_WEBRTC: "0"
+      SNR_TRUST_FORWARDED_IP: "0"
+    volumes:
+      - snr-runtime:/app/runtime
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 20s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "python", "scripts/docker_entrypoint.py", "--health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging: *logs
+
+  test:
+    profiles: ["test"]
+    build:
+      context: .
+      target: test
+    network_mode: none
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+networks:
+  snr:
+    driver: bridge
+
+volumes:
+  snr-runtime:

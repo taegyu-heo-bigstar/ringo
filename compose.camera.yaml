@@ -1,0 +1,5 @@
+# Linux Docker Engine only. Explicitly map one camera; add more entries if needed.
+services:
+  backend:
+    devices:
+      - "${SNR_CAMERA_DEVICE:-/dev/video0}:/dev/video0:rw"

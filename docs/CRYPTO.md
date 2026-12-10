@@ -147,6 +147,10 @@ Only create implementation files once the profile and interface contracts are se
 
 This phase is an optional future enhancement (P3). It is not a prerequisite for the initial MVP.
 
+## 8.1 Container deployment boundary
+
+The baseline Docker Compose deployment uses a shared network namespace for gateway, backend and MediaMTX; it is not a cryptographic isolation boundary. Tailscale runs on the Host. The additional encryption feature remains OFF; do not place future media keys in Docker build arguments, image layers, Git or SQLite. Select an independently authenticated runtime secret provisioning and storage mechanism during implementation. See [DEPLOYMENT](DEPLOYMENT.md).
+
 ## 9. References
 - NIST SP 800-38D: https://csrc.nist.gov/pubs/sp/800/38/d/final
 - RFC 5116 (AEAD): https://www.rfc-editor.org/rfc/rfc5116

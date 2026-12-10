@@ -245,7 +245,12 @@ Windows 및 Android 접근, 종횡비 유지, 전환 시 세션 종료, 중복 �
 - https://mediamtx.org/docs/read/web-browsers
 - https://www.sqlite.org/foreignkeys.html
 
+## 배포 참고
+
+Host의 Docker gateway가 동일한 웹/PWA 리소스를 PC와 모바일에 제공한다. 클라이언트에 Docker 설치는 필요하지 않다. 화면 구성 및 기존 UI 계약은 변경하지 않는다. [DEPLOYMENT](DEPLOYMENT.md) 참조.
+
 ## 변경 이력
 | 버전 | 날짜 | 내용 |
 |---|---|---|
 | 0.0.1 | 2026-12-10 | 초기 화면 정의, 다중 카메라 관리 및 접속 이력; Diagnostics P2 반영 |
+| 0.0.1 | 2026-12-10 | Docker 배포 관련 문서 연결 (화면 정의 변경 없음) |
