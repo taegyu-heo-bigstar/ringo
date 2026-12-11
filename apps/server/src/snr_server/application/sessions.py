@@ -19,7 +19,8 @@ def session_service(store, settings, faults, control_lock, protocols, cameras):
         if row is None:
             fail(404, "Session not found")
         user, ip = request_identity(request, settings)
-        if row["user_identity"] != user or (row["ip_address"] and row["ip_address"] != ip):
+        if (row["user_identity"] != user or (row["ip_address"] and row["ip_address"] != ip)
+                or row.get("device_id") != getattr(request.state,"crypto_device",None)):
             faults.event("SEC_SESSION_OWNER_MISMATCH")
             fail(403, "Session owner mismatch")
         return row
@@ -40,9 +41,10 @@ def session_service(store, settings, faults, control_lock, protocols, cameras):
             sid = str(uuid.uuid4())
             now = utcnow()
             store.execute("""INSERT INTO death_note
-                (shinigami_id,session_id,ip_address,user_identity,protocol,started_at,last_seen_at,status)
-                VALUES(?,?,?,?,?,?,?,'ACTIVE')""",
-                (row["id"],sid,ip,user,body.protocol,now,now))
+                (shinigami_id,session_id,ip_address,user_identity,protocol,started_at,last_seen_at,device_id,encryption_profile,status)
+                VALUES(?,?,?,?,?,?,?,?,?,'ACTIVE')""",
+                (row["id"],sid,ip,user,body.protocol,now,now,getattr(request.state,"crypto_device",None),
+                 "SNR-HLS-GCM-1" if settings.crypto_mode=="REQUIRED" else None))
             return {"session_id": sid, "heartbeat_seconds": settings.heartbeat_seconds}
 
     def heartbeat(sid: str, request: Request):

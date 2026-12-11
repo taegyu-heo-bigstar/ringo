@@ -53,6 +53,27 @@
     },
     "/api/v1/death-note/{rid}": {
       "get": 200
+    },
+    "/api/v1/crypto/policy": {
+      "get": 200
+    },
+    "/api/v1/crypto/enrollment/challenge": {
+      "post": 200
+    },
+    "/api/v1/crypto/enrollment/confirm": {
+      "post": 200
+    },
+    "/api/v1/crypto/auth/challenge": {
+      "post": 200
+    },
+    "/api/v1/crypto/auth/verify": {
+      "post": 200
+    },
+    "/api/v1/crypto/auth/close": {
+      "post": 200
+    },
+    "/api/v1/system/crypto/status": {
+      "get": 200
     }
   }
 }

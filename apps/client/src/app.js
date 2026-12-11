@@ -6,6 +6,7 @@ import {createCameras} from "./views/shinigami.js";
 import {createHistory} from "./views/death-note.js";
 import {createDiagnostics} from "./views/diagnostics.js";
 import {bindMonitor} from "./views/monitor.js";
+import {bindEnrollment} from "./views/enrollment.js";
 
 const player = new PlayerController($("video"), state => { $("play-status").textContent = state; }, say);
 const settingsView=createSettings();
@@ -13,7 +14,9 @@ const history=createHistory();
 const diagnostics=createDiagnostics();
 const cameras=createCameras({player,showPage,history,settingsView});
 bindMonitor(player,cameras);
+const enrollment=bindEnrollment({player,showPage,cameras});
 async function showPage(page) {
+    if (page !== "enrollment") enrollment.stopScan();
     if (page !== "monitor" && player.current) player.stop("USER_STOP");
     for (const section of document.querySelectorAll("main section")) section.hidden = section.id !== page;
     for (const btn of document.querySelectorAll("nav button")) {
@@ -34,4 +37,4 @@ async function refreshHealth() {
 }
 setInterval(refreshHealth,10000);
 for (const btn of document.querySelectorAll("nav button")) btn.addEventListener("click",run(()=>showPage(btn.dataset.page)));
-run(async ()=>{await refreshHealth(); await cameras.refresh();})().catch(()=>{});
+run(async ()=>{await refreshHealth(); if (await enrollment.refresh()) await showPage("enrollment"); else await cameras.refresh();})().catch(()=>{});

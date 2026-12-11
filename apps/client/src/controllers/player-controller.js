@@ -3,6 +3,8 @@ import {reportFault} from "../api/fault-reporter.js";
 import {openSession, heartbeat, closeSession} from "./session-controller.js";
 import {HlsPlayer} from "../players/hls-player.js";
 import {WebRTCPlayer} from "../players/webrtc-player.js";
+import {requiresCrypto,activeSession} from "../crypto/auth.js";
+import {PROFILE} from "../crypto/keys.js";
 
 export class PlayerController {
     constructor(video, onStatus, onError) {
@@ -88,7 +90,17 @@ export class PlayerController {
             const url = new URL(endpoint.url, location.origin);
             if (url.origin !== location.origin || !url.pathname.startsWith("/streams/"))
                 { error("Invalid media endpoint","PLY_UNSAFE_ENDPOINT"); return; }
-            p.player = protocol === "WebRTC" ? new WebRTCPlayer(this.video, error) : new HlsPlayer(this.video, error);
+            const encrypted=endpoint.encryption_profile===PROFILE;
+            if (requiresCrypto() || endpoint.encryption_profile) {
+                if (!encrypted || protocol!=="HLS" || !url.pathname.startsWith("/streams/secure/")) {
+                    error("Encryption policy mismatch","CRY_DOWNGRADE_REJECTED");return;
+                }
+                activeSession();
+            } else if (url.pathname.startsWith("/streams/secure/")) {
+                error("Invalid media profile","CRY_DOWNGRADE_REJECTED");return;
+            }
+            p.encrypted=encrypted;
+            p.player = protocol === "WebRTC" ? new WebRTCPlayer(this.video, error) : new HlsPlayer(this.video, error,encrypted);
             await p.player.connect(url.pathname + url.search, protocol);
         } catch (e) { error(e.message, e instanceof TypeError ? "NET_API_UNAVAILABLE" : "PLY_PLAYBACK_FAILED"); }
     }
@@ -116,6 +128,7 @@ export class PlayerController {
         const p = this.current, v = this.video, q = v.getVideoPlaybackQuality?.();
         return {
             Protocol: p?.protocol ?? "N/A",
+            "Application encryption": p?.firstFrame!=null ? (p.encrypted?"AES-256-GCM (experimental)":"OFF") : "Not verified",
             Resolution: v.videoWidth ? v.videoWidth + " × " + v.videoHeight : "N/A",
             "Dropped frames": q?.droppedVideoFrames ?? "N/A",
             "Startup time (ms)": p?.firstFrame != null ? Math.round(p.firstFrame - p.startTime) : "N/A",

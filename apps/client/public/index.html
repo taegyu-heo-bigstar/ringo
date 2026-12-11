@@ -9,6 +9,7 @@
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="stylesheet" href="/css/style.css">
 <script defer src="/vendor/hls.min.js"></script>
+<script defer src="/vendor/jsQR.js"></script>
 <script type="module" src="/js/app.js"></script>
 </head>
 <body>
@@ -19,6 +20,7 @@
 <button data-page="death-note">Death Note</button>
 <button data-page="settings">Settings</button>
 <button data-page="diagnostics">Diagnostics</button>
+<button data-page="enrollment">Device Key</button>
 </nav>
 <main>
 <p id="notice" role="status" aria-live="polite"></p>
@@ -74,6 +76,17 @@
 <h3>Active faults</h3><p id="fault-summary"></p><pre id="fault-active"></pre>
 <h3>Recent fault events</h3>
 <div class="table-scroll"><table><thead><tr><th>Time</th><th>Severity</th><th>Code</th><th>Camera ID</th><th>State</th><th>Source</th><th>Count</th></tr></thead><tbody id="fault-history"></tbody></table></div>
+</section>
+<section id="enrollment" hidden>
+<h2>Device Key</h2>
+<p id="enrollment-status" role="status">Checking policy…</p>
+<p class="muted">Only scan a QR displayed on the local Host. Do not save, photograph or share the secret. A trusted browser and Host are required.</p>
+<div class="toolbar"><button id="enroll-scan">Scan QR</button><button id="enroll-stop-scan">Stop scanner</button></div>
+<video id="enroll-preview" muted playsinline hidden></video>
+<label>Manual local payload <input id="enroll-payload" type="password" autocomplete="off" spellcheck="false" maxlength="2048"></label>
+<button id="enroll-submit">Register</button>
+<div class="toolbar"><button id="device-auth">Authenticate</button><button id="device-logout">Close session</button><button id="device-forget">Forget local key</button></div>
+<p class="muted">Local deletion is not server revocation. The Host must separately revoke a lost device.</p>
 </section>
 </main>
 <footer>Local-first · No cloud video storage</footer>

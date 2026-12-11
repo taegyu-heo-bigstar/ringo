@@ -53,6 +53,10 @@ def main():
     license_path = CLIENT / "node_modules" / "hls.js" / "LICENSE"
     if license_path.exists():
         shutil.copyfile(license_path, FRONT / "vendor" / "hls-LICENSE.txt")
+    qr = CLIENT / "node_modules" / "jsqr"
+    shutil.copyfile(qr / "dist" / "jsQR.js", FRONT / "vendor" / "jsQR.js")
+    if (qr / "LICENSE").exists():
+        shutil.copyfile(qr / "LICENSE", FRONT / "vendor" / "jsQR-LICENSE.txt")
     (FRONT / "icons").mkdir(exist_ok=True)
     for size in (192, 512):
         (FRONT / "icons" / f"icon-{size}.png").write_bytes(icon(size))

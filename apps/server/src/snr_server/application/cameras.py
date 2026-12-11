@@ -117,6 +117,8 @@ def camera_service(store, capture, settings, supervisor, control_lock):
         if not row["enabled"]:
             fail(409, "Camera is disabled")
         path = row["stream_path"]
+        if settings.crypto_mode=="REQUIRED":
+            return [{"protocol":"HLS","url":f"/streams/secure/{path}/index.m3u8","encryption_profile":"SNR-HLS-GCM-1"}]
         items = [{"protocol": settings.hls_protocol, "url": f"/streams/hls/{path}/index.m3u8"}]
         if settings.webrtc:
             items.append({"protocol": "WebRTC", "url": f"/streams/webrtc/{path}/whep"})

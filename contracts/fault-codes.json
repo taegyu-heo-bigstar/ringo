@@ -132,6 +132,58 @@
     "CFG_CONFLICT": {
       "severity": "WARNING",
       "client_reportable": false
+    },
+    "CRY_KEY_STORE_UNAVAILABLE": {
+      "severity": "CRITICAL",
+      "client_reportable": false
+    },
+    "CRY_INTEGRITY_FAILURE": {
+      "severity": "CRITICAL",
+      "client_reportable": true
+    },
+    "CRY_REPLAY_DETECTED": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "CRY_NONCE_EXHAUSTED": {
+      "severity": "CRITICAL",
+      "client_reportable": false
+    },
+    "CRY_DOWNGRADE_REJECTED": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "CRY_ENCRYPTION_FAILED": {
+      "severity": "ERROR",
+      "client_reportable": false
+    },
+    "CRY_DECRYPTION_FAILED": {
+      "severity": "ERROR",
+      "client_reportable": true
+    },
+    "CRY_MEDIA_UNSUPPORTED": {
+      "severity": "ERROR",
+      "client_reportable": false
+    },
+    "ENR_REQUEST_EXPIRED": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "ENR_PROOF_FAILED": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "ENR_REQUEST_REPLAYED": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "SEC_DEVICE_AUTH_FAILED": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "SEC_DEVICE_REVOKED": {
+      "severity": "WARNING",
+      "client_reportable": false
     }
   }
 }

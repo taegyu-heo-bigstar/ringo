@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import sqlite3
 from fastapi import Request
@@ -7,7 +8,7 @@ from ..domain.errors import ApplicationError
 
 logger = logging.getLogger(__name__)
 
-def install_security(app, settings, faults):
+def install_security(app, settings, faults, crypto):
     @app.exception_handler(ApplicationError)
     async def application_error(request, exc):
         return JSONResponse({"detail":exc.detail}, status_code=exc.status_code,
@@ -30,6 +31,18 @@ def install_security(app, settings, faults):
                 "content-type", "").split(";")[0].strip().lower() == "application/json":
             faults.event("CFG_INVALID_VALUE")
             return JSONResponse({"detail": "JSON required"}, 415)
+        if settings.crypto_mode == "REQUIRED":
+            path = request.url.path
+            bootstrap = {"/api/v1/health","/api/v1/crypto/policy","/api/v1/crypto/enrollment/challenge",
+                         "/api/v1/crypto/enrollment/confirm","/api/v1/crypto/auth/challenge","/api/v1/crypto/auth/verify",
+                         "/internal/access"}
+            if path not in bootstrap:
+                try:
+                    session=await asyncio.to_thread(crypto.require,request.headers.get("x-snr-device-session"))
+                except ApplicationError as exc:
+                    return JSONResponse({"detail":exc.detail},status_code=exc.status_code,
+                                        headers={"Cache-Control":"no-store"})
+                request.state.crypto_device=session.device
         response = await call_next(request)
         if response.status_code in (409, 422) and request.url.path.startswith("/api/v1/shinigami"):
             faults.event("CFG_CONFLICT" if response.status_code == 409 else "CFG_INVALID_VALUE")

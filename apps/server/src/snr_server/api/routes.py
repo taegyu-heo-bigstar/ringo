@@ -52,6 +52,12 @@ def system_router(store, capture, settings, supervisor, faults, protocols, camer
     @router.get("/internal/access", include_in_schema=False)
     def access(request: Request):
         uri = request.headers.get("x-snr-uri", "")
+        raw_path=urlsplit(uri).path
+        if not uri.startswith("/") or uri.startswith("//") or "%" in raw_path or "\\" in raw_path or "//" in raw_path or any(x in (".","..") for x in raw_path.split("/")):
+            fail(403,"Non-canonical gateway path")
+        if settings.crypto_mode=="REQUIRED" and raw_path.startswith("/streams/"):
+            faults.event("CRY_DOWNGRADE_REJECTED")
+            fail(403,"Plain media disabled")
         if uri.startswith("/streams/"):
             path = urlsplit(uri).path
             match = re.fullmatch(r"/streams/(hls|webrtc)/live/camera-([1-9][0-9]*)(/.*)?", path)

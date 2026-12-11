@@ -13,7 +13,7 @@ def test_public_route_compatibility():
 
 def test_fault_catalog():
     contract = load_contract("fault-codes.json")
-    assert len(CATALOG) == 33
+    assert len(CATALOG) == len(contract["codes"])
     assert set(CLIENT_CODES) <= set(CATALOG)
     assert all(CATALOG[k] == v["severity"] for k,v in contract["codes"].items())
     assert "PLY_FRAME_FREEZE" in CLIENT_CODES

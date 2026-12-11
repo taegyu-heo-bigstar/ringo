@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "profile": "SNR-HLS-GCM-1",
+  "status": "experimental",
+  "mode_default": "OFF",
+  "algorithm": "AES-256-GCM",
+  "kdf": "HKDF-SHA-256",
+  "proof": "HMAC-SHA-256",
+  "master_bytes": 32,
+  "nonce_bytes": 12,
+  "tag_bytes": 16,
+  "enrollment_seconds": 60,
+  "challenge_seconds": 60,
+  "session_seconds": 1800,
+  "max_media_units": 16384,
+  "media_protocol": "HLS"
+}

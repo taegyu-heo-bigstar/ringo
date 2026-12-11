@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "hls.js": "1.7.4"
+    "hls.js": "1.7.4",
+    "jsqr": "1.4.0"
   },
   "scripts": {
     "build": "python scripts/build.py",

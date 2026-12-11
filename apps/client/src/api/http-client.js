@@ -1,3 +1,5 @@
+let deviceSession=null;
+export function setDeviceSession(token) { deviceSession=token; }
 export class ApiError extends Error {
     constructor(message, status) { super(message); this.status = status; }
 }
@@ -7,6 +9,7 @@ export async function api(path, {method = "GET", body, keepalive = false} = {}) 
         options.headers = {"Content-Type": "application/json"};
         options.body = JSON.stringify(body ?? {});
     }
+    if (deviceSession) options.headers={...options.headers,"X-SNR-Device-Session":deviceSession};
     const response = await fetch("/api/v1" + path, options);
     if (!response.ok) {
         let message = "Request failed (" + response.status + ")";

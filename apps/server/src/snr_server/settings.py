@@ -14,6 +14,9 @@ class Settings:
     allow_test_source: bool = False
     hls_protocol: str = "LL-HLS"
     webrtc: bool = False
+    crypto_mode: str = "OFF"
+    crypto_experimental: bool = False
+    key_store_path: Path = Path("runtime/keys")
     heartbeat_seconds: int = 15
     timeout_seconds: int = 45
 
@@ -31,10 +34,17 @@ class Settings:
             allow_test_source=flag("SNR_ENABLE_TEST_SOURCE"),
             hls_protocol=os.getenv("SNR_HLS_PROTOCOL", "LL-HLS"),
             webrtc=flag("SNR_WEBRTC"),
+            crypto_mode=os.getenv("SNR_CRYPTO_MODE","OFF"),
+            crypto_experimental=flag("SNR_CRYPTO_EXPERIMENTAL"),
+            key_store_path=Path(os.getenv("SNR_KEY_STORE_PATH","runtime/keys")),
         )
 
     def validate(self):
         from urllib.parse import urlsplit
+        if self.crypto_mode not in {"OFF","REQUIRED"}:
+            raise ValueError("Invalid crypto mode")
+        if self.crypto_mode=="REQUIRED" and (not self.crypto_experimental or self.hls_protocol!="HLS" or self.webrtc):
+            raise ValueError("REQUIRED needs explicit experimental opt-in, HLS and WebRTC disabled")
         if self.hls_protocol not in {"HLS", "LL-HLS"}:
             raise ValueError("SNR_HLS_PROTOCOL must be HLS or LL-HLS")
         if not self.local_dev:

@@ -63,6 +63,15 @@ class Store:
         with self.connect() as db:
             db.execute("PRAGMA journal_mode = WAL")
             db.executescript(SCHEMA)
+            db.execute("BEGIN IMMEDIATE")
+            version=db.execute("PRAGMA user_version").fetchone()[0]
+            if version>1:
+                raise sqlite3.DatabaseError("Database schema newer than this application")
+            cols={row[1] for row in db.execute("PRAGMA table_info(death_note)")}
+            for name in ("device_id","encryption_profile"):
+                if name not in cols:
+                    db.execute("ALTER TABLE death_note ADD COLUMN "+name+" TEXT")
+            db.execute("PRAGMA user_version=1")
 
     def one(self, sql, params=()):
         with self.connect() as db:

@@ -1,0 +1,87 @@
+"""Experimental device-auth and encrypted HLS endpoints; no HTTP key issuance."""
+from fastapi import APIRouter, Request, Response
+from pydantic import BaseModel, Field, ConfigDict
+from ..domain.errors import fail
+from ..infrastructure.crypto.media import fetch_resource, validate_name, UnsupportedMedia
+
+class ChallengeInput(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    device: str=Field(pattern=r"^[0-9a-f]{32}$")
+
+class ProofInput(ChallengeInput):
+    challenge: str=Field(pattern=r"^[0-9a-f]{32}$")
+    client_nonce: str=Field(pattern=r"^[A-Za-z0-9_-]{43}$")
+    proof: str=Field(pattern=r"^[A-Za-z0-9_-]{43}$")
+
+def crypto_router(crypto,cameras):
+    router=APIRouter()
+
+    def enabled():
+        if crypto.settings.crypto_mode!="REQUIRED":
+            fail(409,"Experimental encryption is disabled")
+
+    @router.get("/api/v1/crypto/policy")
+    def policy():
+        return crypto.policy()
+
+    @router.post("/api/v1/crypto/enrollment/challenge")
+    def enroll_challenge(body:ChallengeInput):
+        enabled()
+        return crypto.challenge("enroll",body.device)
+
+    @router.post("/api/v1/crypto/enrollment/confirm")
+    def enroll_confirm(body:ProofInput):
+        enabled()
+        return crypto.verify("enroll",body.device,body.challenge,body.client_nonce,body.proof)
+
+    @router.post("/api/v1/crypto/auth/challenge")
+    def auth_challenge(body:ChallengeInput):
+        enabled()
+        return crypto.challenge("auth",body.device)
+
+    @router.post("/api/v1/crypto/auth/verify")
+    def auth_verify(body:ProofInput):
+        enabled()
+        return crypto.verify("auth",body.device,body.challenge,body.client_nonce,body.proof)
+
+    @router.post("/api/v1/crypto/auth/close")
+    def auth_close(request:Request):
+        enabled()
+        crypto.close(request.headers.get("x-snr-device-session"))
+        return {"closed":True}
+
+    @router.get("/api/v1/system/crypto/status")
+    def crypto_status():
+        return crypto.status()
+
+    @router.get("/streams/secure/live/camera-{cid}/{name}",include_in_schema=False)
+    def media(cid:int,name:str,request:Request):
+        enabled()
+        if cid<1 or request.url.query or request.headers.get("range"):
+            fail(403,"Unsupported media request")
+        try:
+            validate_name(name)
+        except UnsupportedMedia:
+            fail(403,"Unsupported media resource")
+        row=cameras.camera(cid)
+        if not row["enabled"]:
+            fail(403,"Camera disabled")
+        path=f"/streams/secure/live/camera-{cid}/{name}"
+        if request.url.path!=path:
+            fail(403,"Non-canonical media path")
+        session,counter,aad=crypto.begin_media(request.headers.get("x-snr-device-session"),
+                    path,request.headers.get("x-snr-media-request",""),
+                    request.headers.get("x-snr-media-proof",""))
+        try:
+            data=fetch_resource(cid,name)
+        except UnsupportedMedia:
+            crypto.deny("CRY_MEDIA_UNSUPPORTED","Unsupported upstream media profile",503)
+        except (OSError,ValueError):
+            fail(503,"Media unavailable")
+        # Recheck state after the upstream fetch; bytes already in flight cannot be recalled.
+        if not cameras.camera(cid)["enabled"]:
+            fail(403,"Camera disabled")
+        envelope=crypto.seal(session,counter,data,aad)
+        return Response(envelope,media_type="application/octet-stream",headers={"Cache-Control":"no-store"})
+
+    return router

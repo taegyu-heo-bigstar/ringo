@@ -14,6 +14,8 @@ from .application.supervisor import Supervisor
 from .application.cameras import camera_service
 from .application.sessions import session_service
 from .api.security import install_security
+from .api.crypto_routes import crypto_router
+from .application.crypto_sessions import CryptoService
 from .api.routes import camera_router, session_router, system_router
 
 logger = logging.getLogger(__name__)
@@ -24,6 +26,7 @@ def create_app(settings=None, capture=None):
     capture = capture or CaptureManager(settings.log_dir, settings.ffmpeg, settings.allow_test_source)
     control_lock = threading.RLock()
     faults = FaultManager(settings.log_dir)
+    crypto = CryptoService(settings, faults)
     supervisor = Supervisor(store, capture, faults, control_lock, settings.db_path.parent)
     protocols = [settings.hls_protocol] + (["WebRTC"] if settings.webrtc else [])
     cameras = camera_service(store,capture,settings,supervisor,control_lock)
@@ -34,6 +37,8 @@ def create_app(settings=None, capture=None):
             await asyncio.sleep(settings.heartbeat_seconds)
             try:
                 await asyncio.to_thread(sessions.expire)
+                if settings.crypto_mode=="REQUIRED":
+                    await asyncio.to_thread(crypto.sweep, store)
             except sqlite3.Error:
                 faults.event("SES_RECORD_FAILED")
                 logger.exception("Session expiration failed")
@@ -65,6 +70,13 @@ def create_app(settings=None, capture=None):
             faults.event("DB_OPERATION_FAILED")
             faults.close()
             raise
+        if settings.crypto_mode=="REQUIRED":
+            try:
+                crypto.keys.prepare()
+            except OSError:
+                faults.event("CRY_KEY_STORE_UNAVAILABLE")
+                faults.close()
+                raise
         store.finish_open("HOST_RESTART")
         for row in store.all("SELECT * FROM shinigami WHERE enabled=1"):
             await asyncio.to_thread(capture.start, row)
@@ -94,7 +106,9 @@ def create_app(settings=None, capture=None):
     app.state.faults = faults
     app.state.supervisor = supervisor
 
-    install_security(app,settings,faults)
+    app.state.crypto = crypto
+    install_security(app,settings,faults,crypto)
+    app.include_router(crypto_router(crypto,cameras))
     app.include_router(system_router(store,capture,settings,supervisor,faults,protocols,cameras))
     app.include_router(camera_router(cameras))
     app.include_router(session_router(sessions))
