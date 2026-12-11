@@ -3,14 +3,20 @@ import argparse
 import json
 import time
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener, HTTPCookieProcessor
+from http.cookiejar import CookieJar
+from urllib.parse import urljoin, urlsplit
+
+OPENER = build_opener(HTTPCookieProcessor(CookieJar()))
 
 BASE="http://127.0.0.1:8080"
 
 def request(path, method="GET", payload=None):
     body=json.dumps(payload if payload is not None else {}).encode() if method!="GET" else None
     headers={"Content-Type":"application/json"} if body is not None else {}
-    with urlopen(Request(BASE+path,data=body,headers=headers,method=method),timeout=15) as r:
+    with OPENER.open(Request(BASE+path,data=body,headers=headers,method=method),timeout=15) as r:
+        if path.startswith('/streams/hls/'):
+            assert urlsplit(r.geturl()).path.startswith('/streams/hls/'), 'HLS redirect escaped gateway prefix'
         result=r.read()
         return json.loads(result) if path.startswith("/api/v1") else result
 
@@ -48,6 +54,23 @@ def main():
     endpoint=request(f"/api/v1/shinigami/{cid}/endpoints")[0]
     playlist=wait(lambda: (p if (p:=request(endpoint["url"])).startswith(b"#EXTM3U") else None))
     assert b"#EXT" in playlist
+    def media_path(parent, child):
+        url = urlsplit(urljoin(BASE + parent, child))
+        assert url.netloc == urlsplit(BASE).netloc and url.path.startswith("/streams/hls/")
+        return url.path + ("?" + url.query if url.query else "")
+    def first_media():
+        path = endpoint["url"]
+        data = request(path).decode("utf-8")
+        for line in data.splitlines():
+            if line and not line.startswith("#") and ".m3u8" in line:
+                path = media_path(path, line)
+                data = request(path).decode("utf-8")
+                break
+        for line in data.splitlines():
+            if line and not line.startswith("#") and ".m3u8" not in line:
+                return request(media_path(path, line))
+        return None
+    assert len(wait(first_media)) > 0, "No media segment received"
     session=request("/api/v1/sessions","POST",{"shinigami_id":cid,"protocol":endpoint["protocol"]})
     sid=session["session_id"]
     assert request(f"/api/v1/sessions/{sid}/heartbeat","POST")["status"]=="ACTIVE"
