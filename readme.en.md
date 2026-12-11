@@ -1,4 +1,4 @@
-# shinigami-no-ringo
+# ringo
 
 **English** | [한국어](readme.ko.md)
 
@@ -34,7 +34,7 @@ Three services share a dedicated network namespace; only Host loopback TCP 8080 
 Prerequisites: Git, Docker Engine 28+ or current Docker Desktop with Linux containers, Docker Compose v2 (2.20+ recommended). No host Python, Node.js, FFmpeg or Nginx installation is required.
 
 ```bash
-git clone -b dev https://github.com/taegyu-heo-bigstar/shinigami-no-ringo.git
+git clone -b dev https://github.com/taegyu-heo-bigstar/ringo.git
 cd shinigami-no-ringo
 cp .env.example .env
 ```
@@ -98,3 +98,7 @@ The default container profile uses LL-HLS with CPU H.264 encoding. WebRTC, exter
 ## License
 
 [MIT](LICENSE). Third-party components have their own licenses.
+
+## Tailscale version policy
+
+Recommend the latest stable version at or above v1.106. No separate minimum supported version restriction; older clients receive advisory warnings only. [Version guide](docs/guides/tailscale-version.en.md).

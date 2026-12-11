@@ -9,7 +9,7 @@ Baseline: c84e2d9, branch dev. Keep Monorepo, existing SQLite data, Tailnet poli
 6. Extend diagnostics, fault codes, Docker, bilingual docs and test vectors. Test tampering, wrong keys, replay, revocation, restart, downgrade, camera/PC/mobile, performance.
 7. Keep OFF by default; never enable REQUIRED for production before security review and real device acceptance.
 
-References: [CRYPTO](CRYPTO.md), [RFC 5869](https://www.rfc-editor.org/rfc/rfc5869), [NIST SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38/d/final), [baseline CI](https://github.com/taegyu-heo-bigstar/shinigami-no-ringo/actions/runs/48694822149).
+References: [CRYPTO](CRYPTO.md), [RFC 5869](https://www.rfc-editor.org/rfc/rfc5869), [NIST SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38/d/final), [baseline CI](https://github.com/taegyu-heo-bigstar/ringo/actions/runs/48694822149).
 
 ## Implementation checkpoint
 

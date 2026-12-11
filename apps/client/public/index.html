@@ -24,6 +24,7 @@
 </nav>
 <main>
 <p id="notice" role="status" aria-live="polite"></p>
+<div aria-live="polite"><p id="tailscale-host-message" class="muted"></p><p id="tailscale-client-message" class="muted"></p></div>
 <section id="monitor">
 <h2>Monitor</h2>
 <div class="toolbar"><label>Shinigami <select id="camera-select"></select></label><label>Protocol <select id="protocol-select"></select></label><button id="refresh-monitor">Refresh</button></div>
@@ -68,7 +69,7 @@
 <div class="toolbar"><button id="prev-history">Previous</button><span id="page-number"></span><button id="next-history">Next</button></div>
 <pre id="history-detail" hidden></pre>
 </section>
-<section id="settings" hidden><h2>Settings</h2><div class="fields"><label>Default Shinigami <select id="default-camera"></select></label><label>Preferred Protocol <select id="default-protocol"></select></label><label class="check"><input id="default-stats" type="checkbox"> Show statistics</label></div><button id="save-settings">Save</button><p class="muted">설정은 이 브라우저에만 저장됩니다. 네트워크 및 보안 설정은 Host에서 관리합니다.</p></section>
+<section id="settings" hidden><h2>Settings</h2><div class="fields"><label>Default Shinigami <select id="default-camera"></select></label><label>Preferred Protocol <select id="default-protocol"></select></label><label class="check"><input id="default-stats" type="checkbox"> Show statistics</label></div><button id="save-settings">Save</button><h3>Tailscale version advisory</h3><label>Tailscale Client version <input id="tailscale-client-version" maxlength="128" placeholder="1.106.0" autocomplete="off"></label><button id="tailscale-save-version" type="button">Save version</button><p id="tailscale-version-notice" role="status"></p><p class="muted">Self-reported only. Version checks do not restrict access or establish PQC handshake status.</p><p class="muted">설정은 이 브라우저에만 저장됩니다. 네트워크 및 보안 설정은 Host에서 관리합니다.</p></section>
 <section id="diagnostics" hidden>
 <div class="heading"><h2>Diagnostics</h2><button id="refresh-diagnostics">Refresh</button></div>
 <p class="muted">Observed operational conditions and client-reported events. Unknown values are not proof of health.</p>

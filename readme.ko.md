@@ -1,4 +1,4 @@
-# shinigami-no-ringo
+# ringo
 
 [English](readme.en.md) | **한국어**
 
@@ -34,7 +34,7 @@ PC와 모바일에서 개인 카메라의 실시간 영상을 확인하는 개�
 필수: Git, Docker Engine 28 이상 또는 최신 Docker Desktop(Linux containers), Docker Compose v2(2.20 이상 권장). Host에 Python, Node.js, FFmpeg, Nginx를 별도 설치할 필요가 없다.
 
 ```bash
-git clone -b dev https://github.com/taegyu-heo-bigstar/shinigami-no-ringo.git
+git clone -b dev https://github.com/taegyu-heo-bigstar/ringo.git
 cd shinigami-no-ringo
 cp .env.example .env
 ```
@@ -98,3 +98,7 @@ docker compose --profile test run --build --rm --no-deps test
 ## 라이선스
 
 [MIT](LICENSE). 서드파티 구성 요소는 각각의 라이선스를 따른다.
+
+## Tailscale 버전 정책
+
+권장 v1.106 이상 최신 안정 버전. 별도 최소 지원 버전 제한 없음. 미달 시 경고만 표시하며 기존 동작을 차단하지 않는다. [버전 검사 가이드](docs/guides/tailscale-version.ko.md).
