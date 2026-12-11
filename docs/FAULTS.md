@@ -54,3 +54,7 @@ contracts/fault-codes.json is the authoritative catalog for severity and client-
 ## Verification and remaining work
 
 Run docker compose --profile test run --build --rm --no-deps test. Added tests for journal persistence and deduplication, retry budget, FFmpeg progress stall, client report allowlist and session timeout events. Physical unplug/replug, actual stream freezing, browser watchdog, low disk, DB corruption and remote access require controlled fault-injection tests. Tailscale-specific diagnosis, packet loss/bandwidth measurements, certificate expiry monitoring, container OOM classification, cryptographic failure detection (feature OFF), pixel-content freeze and automatic client reconnection remain future work.
+
+## Experimental crypto faults (2026-12-11)
+
+Shared catalog adds CRY_KEY_STORE_UNAVAILABLE, CRY_INTEGRITY_FAILURE, CRY_REPLAY_DETECTED, CRY_NONCE_EXHAUSTED, CRY_DOWNGRADE_REJECTED, CRY_ENCRYPTION_FAILED, CRY_DECRYPTION_FAILED, CRY_MEDIA_UNSUPPORTED, ENR_REQUEST_EXPIRED, ENR_PROOF_FAILED, ENR_REQUEST_REPLAYED, SEC_DEVICE_AUTH_FAILED and SEC_DEVICE_REVOKED. Some codes are reserved for future specific detection; current server denies failed proof, replay, revoked keys, missing session, unavailable key store and unsupported media. Client decryption/integrity reports are labeled client_report. No automatic downgrade or security bypass. PQC status remains UNKNOWN; version support does not prove handshake state.

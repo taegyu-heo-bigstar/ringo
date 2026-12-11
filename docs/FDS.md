@@ -164,3 +164,16 @@ NFR-DEP-001~005를 구현하는 기능이다. [DEPLOYMENT](DEPLOYMENT.md)를 따
 | 0.0.1 | 2026-12-10 | Docker 배포 기능 DEP-001~006 추가 |
 | 0.0.1 | 2026-12-11 | 장애 관리 기능 FLT-001~006 추가 |
 | 0.0.1 | 2026-12-11 | 프로그램 분리 및 계약 기능 반영 |
+
+## 독립 암호화 기능 구현 범위 (2026-12-11)
+
+| 기능 | 초기 구현 |
+|---|---|
+| ENR | Host CLI issue/list/approve/revoke, 60초 임시 등록, 소유 증명, 실시간 QR 스캔 및 수동 등록 |
+| AUTH | 기기별 Challenge, HMAC 상호 증명, 30분 메모리 인증 세션, 폐기 시 다음 요청 차단 |
+| CRYPTO | HKDF 용도별 키 파생, AES-256-GCM, 카운터 Nonce, AAD, 요청 HMAC 및 Replay 차단 |
+| MEDIA | 전체 fMP4 HLS 리소스 암호화, hls.js Custom Loader, 네이티브 Fallback 금지 |
+| POLICY | OFF 기본, 실험 동의가 있는 REQUIRED; 보호 API와 평문 미디어 접근 차단 |
+| STORAGE | 별도 POSIX Key Store, SQLite nullable device_id/encryption_profile |
+
+미구현/검증 필요: LL-HLS, WebRTC, 순방향 비밀성, 자동 rekey, 키 저장 시 암호화, PQC 실측, 실기기 검증. 상세 [CRYPTO](CRYPTO.md).

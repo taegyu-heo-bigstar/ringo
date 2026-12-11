@@ -113,3 +113,7 @@ Docker Desktop Linux 컨테이너는 Host의 네이티브 카메라 API에 직�
 SQLite 및 FFmpeg 로그는 snr-runtime Named Volume의 /app/runtime에 저장한다. Docker daemon이 실제 볼륨 이름에 프로젝트명을 붙일 수 있다. docker compose down은 볼륨을 보존한다. down -v는 데이터 삭제 명령이므로 사용하지 않는다.
 
 다음: [운영 가이드](operation.ko.md) — Tailscale 원격 접근, 종료, 로그, 백업 및 시험.
+
+## 독립 암호화 실험 모드
+
+기본 OFF를 유지한다. QR 기기 등록 및 일반 HLS AES-256-GCM 실험은 [암호화 사용 가이드](crypto.ko.md)를 참조한다. 기존 DB Volume과 분리된 snr-keys Volume을 사용하며, 보호된 별도 백업 및 Host 디스크 암호화가 필요하다. `docker compose down -v`는 DB와 키를 함께 제거한다. 실제 운영 활성화 전 독립 검토·실기기 시험 필요.

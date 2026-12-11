@@ -119,3 +119,7 @@ docker compose --profile test run --build --rm --no-deps test
 ## 독립 개발 시험
 
 Server는 apps/server에서, Client는 apps/client에서 관리한다. Client 로컬 빌드 및 시험: `npm install --prefix apps/client`, `python apps/client/scripts/build.py`, `npm test --prefix apps/client`. OpenAPI는 서버 CI에서 파일로 내보내고 운영 HTTP 경로로 노출하지 않는다. 합성 영상 HTTP 통합 시험은 격리된 로컬 테스트 스택에서만 `python tests/integration/smoke.py`로 실행한다. 실제 운영 DB나 카메라에서 실행하지 않는다. [분리 작업 명세](../REFACTORING.md) 참조.
+
+## 독립 암호화 실험 모드
+
+기본 OFF를 유지한다. QR 기기 등록 및 일반 HLS AES-256-GCM 실험은 [암호화 사용 가이드](crypto.ko.md)를 참조한다. 기존 DB Volume과 분리된 snr-keys Volume을 사용하며, 보호된 별도 백업 및 Host 디스크 암호화가 필요하다. `docker compose down -v`는 DB와 키를 함께 제거한다. 실제 운영 활성화 전 독립 검토·실기기 시험 필요.

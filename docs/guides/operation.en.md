@@ -119,3 +119,7 @@ Docker execution and the above acceptance tests have not yet been performed.
 ## Independent development checks
 
 Server and client live under apps/server and apps/client. Client build/test: `npm install --prefix apps/client`, `python apps/client/scripts/build.py`, `npm test --prefix apps/client`. OpenAPI is exported offline by server CI, not exposed over HTTP. Run `python tests/integration/smoke.py` only against an isolated local synthetic test stack, not production data or cameras. See [REFACTORING](../REFACTORING.md).
+
+## Experimental application encryption
+
+OFF remains default. See [crypto usage guide](crypto.en.md) for QR device enrollment and experimental AES-256-GCM complete HLS. The separate snr-keys volume needs protected backup and Host storage encryption; `docker compose down -v` removes keys and DB. Independent review and physical-device acceptance are required before production activation.

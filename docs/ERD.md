@@ -44,6 +44,8 @@ erDiagram
         integer bytes_sent
         string status
         string cause_of_death
+        string device_id
+        string encryption_profile
         string termination_reason
     }
 ```
@@ -89,6 +91,8 @@ erDiagram
 | status | TEXT | NOT NULL | 세션 상태 |
 | cause_of_death | TEXT | NULL | 종료 시 Heart Attack |
 | termination_reason | TEXT | NULL | 실제 종료 원인 |
+| device_id | TEXT | NULL | 독립 인증 기기 ID |
+| encryption_profile | TEXT | NULL | 논리 세션의 암호화 정책 프로파일 |
 
 하나의 카메라는 0개 이상의 접속 기록을 가진다. 세션당 하나의 레코드를 생성한다. IP는 식별자가 아니다. 동일 IP에서 복수의 세션이 생성될 수 있다.
 
@@ -103,11 +107,11 @@ erDiagram
 - 지속시간은 시작·종료 시각 차이로 계산한다.
 - 인덱스 후보: (shinigami_id, started_at), (started_at), (ip_address, started_at), (status, last_seen_at).
 
-테이블 2개, 컬럼 30개. 실제 DDL 및 수집 가능 필드의 제약은 구현 시 검증한다.
+테이블 2개, 컬럼 32개(암호화 메타데이터 2개 추가). 실제 DDL 및 수집 가능 필드의 제약은 구현 시 검증한다.
 
 ## 컨테이너 저장소
 
-Compose에서는 기존 두 테이블과 스키마를 그대로 유지하며 snr-runtime Named Volume의 /app/runtime/data/shinigami.db에 저장한다. 데이터베이스 외부 게시 없음. 백업은 [운영 가이드](guides/operation.ko.md), 배포는 [DEPLOYMENT](DEPLOYMENT.md) 참조.
+Compose에서는 기존 두 테이블 및 데이터를 보존하며 snr-runtime Named Volume의 /app/runtime/data/shinigami.db에 저장한다. 데이터베이스 외부 게시 없음. 백업은 [운영 가이드](guides/operation.ko.md), 배포는 [DEPLOYMENT](DEPLOYMENT.md) 참조.
 
 ## 참고
 - https://www.sqlite.org/lang_createtable.html
@@ -116,4 +120,8 @@ Compose에서는 기존 두 테이블과 스키마를 그대로 유지하며 snr
 
 ## 프로그램 분리 이후 저장 책임
 
-SQLite는 Server의 infrastructure/persistence/database.py에서 관리한다. Client는 REST API를 통해서만 데이터를 조회/변경하며 DB 파일에 접근하지 않는다. 기존 스키마, Named Volume 및 /app/runtime/data/shinigami.db 경로는 유지한다.
+SQLite는 Server의 infrastructure/persistence/database.py에서 관리한다. Client는 REST API를 통해서만 데이터를 조회/변경하며 DB 파일에 접근하지 않는다. 기존 데이터, Named Volume 및 /app/runtime/data/shinigami.db 경로는 유지한다.
+
+## 암호화 메타데이터 Migration
+
+PRAGMA user_version=1에서 death_note에 device_id 및 encryption_profile의 nullable TEXT 컬럼을 추가한다. 기존 행은 NULL로 유지한다. 기기 등록 메타데이터는 별도 POSIX Key Store에서 관리하므로 DB FK를 두지 않는다. Master/Session Key를 DB에 저장하지 않는다. enrollment 및 crypto session은 임시 상태이며 활성 인증 세션은 메모리 전용이다.

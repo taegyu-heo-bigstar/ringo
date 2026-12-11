@@ -10,3 +10,7 @@ Baseline: c84e2d9, branch dev. Keep Monorepo, existing SQLite data, Tailnet poli
 7. Keep OFF by default; never enable REQUIRED for production before security review and real device acceptance.
 
 References: [CRYPTO](CRYPTO.md), [RFC 5869](https://www.rfc-editor.org/rfc/rfc5869), [NIST SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38/d/final), [baseline CI](https://github.com/taegyu-heo-bigstar/shinigami-no-ringo/actions/runs/48694822149).
+
+## Implementation checkpoint
+
+Baseline redirect correction passed Integration CI (48709497835). Experimental implementation cd98db3 passed Server, Client and baseline Integration CI (48710871655, 48710871710, 48710871698). Added shared vector and encrypted HTTP/Chromium acceptance checks; new run must be verified separately. Key at-rest encryption, independently reviewed handshake, real-device/Tailnet acceptance, performance benchmark, full lockfile and PQC verification remain open. No production rollout or default REQUIRED switch.

@@ -264,3 +264,7 @@ apps/client/src/views에서 각 화면을 독립 모듈로 유지하고 controll
 | 0.0.1 | 2026-12-10 | Docker 배포 관련 문서 연결 (화면 정의 변경 없음) |
 | 0.0.1 | 2026-12-11 | Diagnostics 초기 구현 범위 갱신 |
 | 0.0.1 | 2026-12-11 | Client 모듈 분리 반영 |
+
+## Device Key (실험 프로파일)
+
+Device Key 메뉴는 Host QR 실시간 스캔, 비밀 입력의 수동 등록, 소유 증명 후 로컬 승인 안내, Authenticate, Close session, Forget local key를 제공한다. 서버 폐기는 Host CLI에서 수행한다. Scanner는 화면 이탈 및 백그라운드 진입 시 정지하고 이미지를 저장하지 않는다. Monitor 통계의 Application encryption은 실제 첫 영상 출력 이전에는 Not verified로 표시한다. OFF 및 REQUIRED 정책과 기존 PWA 테마를 유지한다. [CRYPTO](CRYPTO.md).

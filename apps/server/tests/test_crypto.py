@@ -80,3 +80,15 @@ def test_enrollment_media_replay_revocation(tmp_path,monkeypatch):
 def test_required_policy_explicit_optin():
     with pytest.raises(ValueError):
         Settings(local_dev=True,crypto_mode="REQUIRED").validate()
+
+def test_shared_interop_vector():
+    from snr_server.domain.contracts import load_contract
+    v=load_contract("crypto-test-vector.json")
+    master=bytes.fromhex(v["master_hex"])
+    ctx=v["context"].encode()
+    aad=v["aad"].encode()
+    assert proof(master,ctx,"client-proof")==v["client_proof"]
+    assert proof(master,ctx,"server-proof",b"test-session")==v["server_proof"]
+    assert request_proof(derive(master,ctx,"media-request"),aad)==v["media_proof"]
+    assert encrypt(derive(master,ctx,"media"),0,v["plaintext"].encode(),aad).hex()==v["envelope_hex"]
+    assert decrypt(derive(master,ctx,"media"),bytes.fromhex(v["envelope_hex"]),aad)==v["plaintext"].encode()

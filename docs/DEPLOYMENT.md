@@ -1,6 +1,6 @@
 # Container deployment specification (0.0.1)
 
-Status: implementation files added; Docker build and runtime not verified.
+Status: baseline Docker HTTP integration passed remote CI; physical device and experimental crypto acceptance tracked separately.
 
 ## Architecture
 
@@ -74,3 +74,7 @@ None of these execution checks has yet been performed in the authoring environme
 - Integration CI runs isolated synthetic playback HTTP and volume persistence checks. Actual browser/physical device tests remain manual.
 
 See [REFACTORING](REFACTORING.md).
+
+## Experimental crypto profile
+
+The optional REQUIRED profile is explicitly gated by SNR_CRYPTO_EXPERIMENTAL=1, HLS and MediaMTX fmp4. OFF remains default. snr-keys is separate from snr-runtime; the backend creates /app/keys/store with owner-only POSIX permissions. Do not delete volumes during normal shutdown. This storage does not provide encryption at rest. Nginx proxies /streams/secure/ to the bounded backend media adapter; raw HLS access is denied by authorization in REQUIRED. See [crypto guide EN](guides/crypto.en.md) / [KO](guides/crypto.ko.md).

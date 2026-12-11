@@ -33,3 +33,5 @@ Docker is the preferred Host deployment; clients use a browser/PWA. Native execu
 - [Client](apps/client/README.md): shared PC/mobile PWA
 - [Contracts](contracts/README.md): shared API and fault definitions
 - Infrastructure and deployment are separate from application source; root Compose commands are unchanged.
+
+Experimental QR-based application encryption (OFF by default): [한국어](docs/guides/crypto.ko.md) / [English](docs/guides/crypto.en.md).

@@ -600,3 +600,7 @@ Host OS, 카메라 식별, 최종 코덱·프로토콜·인코딩 설정, 미디
 | 0.0.1 | 2026-12-10 | Docker Compose 기본 배포 및 운영·보안 설계 갱신(ADR-019~020) |
 | 0.0.1 | 2026-12-11 | 공통 장애 관리 및 Diagnostics 초기 구현 설계 반영 |
 | 0.0.1 | 2026-12-11 | Server/Client 분리, 공통 계약 및 독립 빌드 반영 |
+
+## 독립 암호화 구현 부록 (2026-12-11, 현행)
+
+SNR-HLS-GCM-1은 OFF 기본 및 실험 opt-in REQUIRED 정책이다. Server infrastructure/crypto/{primitives,key_store,media,local_admin}.py, application/crypto_sessions.py, api/crypto_routes.py를 사용한다. Client crypto/{keys,auth,hls-loader}.js 및 views/enrollment.js를 사용한다. 공통 프로파일은 contracts/crypto-policy.json에 기록된다. 기존 단일 backend의 전용 media route에서 MediaMTX 전체 HLS 리소스를 bounded fetch하여 인증 암호화한다. API는 인증 Bearer 토큰과 기존 HTTPS/Tailscale에 의존하며 제어 데이터 자체의 독립 AEAD는 제공하지 않는다. REQUIRED는 기존 평문 HLS/WebRTC 경로를 차단하고 HLS/fMP4만 지원한다. 내부 Host 및 MediaMTX는 신뢰 영역이며 악성 동일 Origin JavaScript나 Host 침해는 방어 범위 밖이다. 별도 POSIX 키 볼륨과 additive SQLite migration을 사용한다. 자세한 프로파일·제약·시험은 [CRYPTO](CRYPTO.md), [CRYPTO-PLAN](CRYPTO-PLAN.md), [DEPLOYMENT](DEPLOYMENT.md).

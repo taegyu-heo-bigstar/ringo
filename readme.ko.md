@@ -19,7 +19,7 @@ PC와 모바일에서 개인 카메라의 실시간 영상을 확인하는 개�
 - Diagnostics: 장애 코드·로컬 이력 및 제한된 카메라 자동 복구.
 - Docker Compose 기반 배포, 로컬 리소스, 클라우드 영상 저장 미사용.
 - Host 및 외부 단말의 Tailscale과 Serve 기반 HTTPS 접근.
-- WebRTC/WHEP는 실험적 구현이며 기본 비활성화. 독립 미디어 암호화는 설계 완료, 미구현.
+- WebRTC/WHEP는 실험적 구현이며 기본 비활성화. 독립 QR 기기 인증 및 AES-256-GCM HLS는 실험적 구현이며 기본 OFF. [실험 사용 가이드](docs/guides/crypto.ko.md).
 
 ## 아키텍처
 
@@ -85,7 +85,7 @@ Linux의 rootful Docker에서는 compose.camera.yaml로 V4L2 카메라를 명시
 docker compose --profile test run --build --rm --no-deps test
 ```
 
-모의 카메라 기반 백엔드 시험을 실행하는 명령이다. 실제 브라우저·카메라·Tailnet 통합 동작은 별도 검증해야 한다. 현재 작성 환경에서는 Docker 빌드 및 구동 시험을 수행하지 못했다.
+모의 카메라 기반 백엔드 시험을 실행하는 명령이다. 실제 브라우저·카메라·Tailnet 통합 동작은 별도 검증해야 한다. 원격 CI에서 기존 Docker 빌드 및 OFF 프로파일의 HTTP 통합 시험을 통과했다. 실제 기기 검증 및 독립 보안 심사는 별도 필요하다.
 
 ## 설계 문서
 
@@ -93,7 +93,7 @@ docker compose --profile test run --build --rm --no-deps test
 
 ## 제한 사항
 
-기본 컨테이너 프로파일은 CPU H.264 인코딩 및 LL-HLS를 사용한다. WebRTC, 외부 RTSP/UDP, GPU 가속, 카메라 지원 기능 탐색, 정확한 접속 IP/기기 매핑, 고급 네트워크·장치 진단, 독립 암호화, 운영 보안 검증은 미완료다. 세션 이력은 클라이언트 보고 기반 재생 추정이며 완전한 접근 감사 로그가 아니다.
+기본 컨테이너 프로파일은 CPU H.264 인코딩 및 LL-HLS를 사용한다. WebRTC, 외부 RTSP/UDP, GPU 가속, 카메라 지원 기능 탐색, 정확한 접속 IP/기기 매핑, 고급 네트워크·장치 진단, 독립 암호화의 실기기 호환성 및 운영 보안 검증은 미완료다. 세션 이력은 클라이언트 보고 기반 재생 추정이며 완전한 접근 감사 로그가 아니다.
 
 ## 라이선스
 

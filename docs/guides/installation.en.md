@@ -111,3 +111,7 @@ Official USB/IP reference: https://docs.docker.com/desktop/features/usbip/
 SQLite and FFmpeg logs are stored under /app/runtime in the snr-runtime named volume. Docker may prefix the volume name with the project name. docker compose down preserves it; down -v deletes data and must not be used for normal shutdown.
 
 Next: [operation guide](operation.en.md) for remote access, shutdown, logs, backups and tests.
+
+## Experimental application encryption
+
+OFF remains default. See [crypto usage guide](crypto.en.md) for QR device enrollment and experimental AES-256-GCM complete HLS. The separate snr-keys volume needs protected backup and Host storage encryption; `docker compose down -v` removes keys and DB. Independent review and physical-device acceptance are required before production activation.

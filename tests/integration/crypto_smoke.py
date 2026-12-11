@@ -1,0 +1,176 @@
+"""Isolated CI-only encrypted HLS HTTP + Chromium checks. Never log secret payloads."""
+import json
+import subprocess
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+from urllib.parse import urljoin, urlsplit
+from snr_server.infrastructure.crypto.primitives import (
+    b64, unb64, new_id, transcript, proof, matches, derive, media_aad, request_proof, decrypt)
+from playwright.sync_api import sync_playwright
+
+BASE="http://127.0.0.1:8080"
+PREFIX="/streams/secure/live/camera-"
+
+def admin(code,*args):
+    # A synthetic CI-only bypass of the human CLI; no production keys.
+    result=subprocess.run(["docker","compose","exec","-T","backend","python","-c",code,*args],
+                          capture_output=True,text=True,timeout=15)
+    if result.returncode:
+        raise RuntimeError("Isolated local admin operation failed")
+    return result.stdout
+
+def issue():
+    return json.loads(admin("import json; from snr_server.settings import Settings; from snr_server.infrastructure.crypto.key_store import KeyStore; print(json.dumps(KeyStore(Settings.from_env().key_store_path).issue('http://127.0.0.1:8080')))"))
+
+def change(action,device):
+    assert action in ("approve","revoke")
+    admin("import sys; from snr_server.settings import Settings; from snr_server.infrastructure.crypto.key_store import KeyStore; getattr(KeyStore(Settings.from_env().key_store_path),sys.argv[1])(sys.argv[2])",action,device)
+
+def http(path, method="GET", payload=None, headers=None):
+    headers=dict(headers or {})
+    body=None
+    if method!="GET":
+        headers["Content-Type"]="application/json"
+        body=json.dumps(payload or {}).encode()
+    try:
+        with urlopen(Request(BASE+path,data=body,method=method,headers=headers),timeout=20) as res:
+            raw=res.read()
+            return res.status,json.loads(raw) if path.startswith("/api/v1/") else raw
+    except HTTPError as exc:
+        return exc.code,None
+
+def ok(path,method="GET",payload=None,headers=None):
+    code,result=http(path,method,payload,headers)
+    assert 200<=code<300, f"{path}: HTTP {code}"
+    return result
+
+def exchange(device,purpose):
+    group="enrollment" if purpose=="enroll" else "auth"
+    route="/api/v1/crypto/"+group
+    challenge=ok(route+"/challenge","POST",{"device":device["device"]})
+    cn=b64(bytes(range(32)))
+    ctx=transcript(purpose,challenge["origin"],device["device"],challenge["challenge"],challenge["server_nonce"],cn)
+    master=unb64(device["master"],32)
+    body={"device":device["device"],"challenge":challenge["challenge"],"client_nonce":cn,"proof":proof(master,ctx,"client-proof")}
+    answer=ok(route+("/confirm" if purpose=="enroll" else "/verify"),"POST",body)
+    binding=b"VERIFIED" if purpose=="enroll" else answer["session"].encode()
+    assert matches(proof(master,ctx,"server-proof",binding),answer["proof"])
+    return answer,ctx
+
+def wait(fn,seconds=90):
+    deadline=time.monotonic()+seconds
+    while time.monotonic()<deadline:
+        try:
+            v=fn()
+            if v: return v
+        except (URLError,OSError):
+            pass
+        time.sleep(1)
+    raise AssertionError("Encrypted integration resource did not become ready")
+
+def api_test():
+    assert ok("/api/v1/crypto/policy")["mode"]=="REQUIRED"
+    assert http("/api/v1/shinigami")[0]==403
+    device=issue()
+    try:
+        exchange(device,"enroll")
+        change("approve",device["device"])
+        answer,ctx=exchange(device,"auth")
+        token=answer["session"]
+        master=unb64(device["master"],32)
+        media_key=derive(master,ctx,"media")
+        request_key=derive(master,ctx,"media-request")
+        headers={"X-SNR-Device-Session":token}
+        rows=ok("/api/v1/shinigami",headers=headers)
+        row=next((r for r in rows if r["device_identifier"]=="testsrc2"),None)
+        if not row:
+            row=ok("/api/v1/shinigami","POST",{"device_identifier":"testsrc2"},headers)
+        cid=row["id"]
+        endpoint=ok(f"/api/v1/shinigami/{cid}/endpoints",headers=headers)[0]["url"]
+        assert endpoint.startswith(PREFIX)
+        plain=f"/streams/hls/live/camera-{cid}/index.m3u8"
+        assert http(plain,headers=headers)[0]==403
+        assert http(endpoint,headers=headers)[0]==403
+        def get(path):
+            rid=new_id()
+            aad=media_aad(token,path,rid)
+            h={**headers,"X-SNR-Media-Request":rid,"X-SNR-Media-Proof":request_proof(request_key,aad)}
+            code,encrypted=http(path,headers=h)
+            if code!=200:
+                return None
+            assert not encrypted.startswith(b"#EXTM3U")
+            clear=decrypt(media_key,encrypted,aad)
+            assert http(path,headers=h)[0]==403, "Replay accepted"
+            return clear
+        def path_for(path,ref):
+            url=urlsplit(urljoin(BASE+path,ref))
+            assert url.netloc==urlsplit(BASE).netloc and url.path.startswith(PREFIX)
+            return url.path
+        manifest=wait(lambda:get(endpoint))
+        assert manifest.startswith(b"#EXTM3U")
+        path=endpoint
+        for line in manifest.decode().splitlines():
+            if line and not line.startswith("#") and line.endswith(".m3u8"):
+                path=path_for(path,line)
+                break
+        def segment():
+            p=get(path)
+            if p is None: return None
+            for line in p.decode().splitlines():
+                if line and not line.startswith("#") and not line.endswith(".m3u8"):
+                    return get(path_for(path,line))
+            return None
+        assert len(wait(segment))>0
+        change("revoke",device["device"])
+        assert http("/api/v1/shinigami",headers=headers)[0]==403
+        print("Authenticated encrypted manifest/segment, replay, plaintext blocking and revocation passed")
+    finally:
+        change("revoke",device["device"])
+
+def browser_test():
+    stage="launch"
+    device=None
+    try:
+        with sync_playwright() as p:
+            browser=p.chromium.launch(headless=True)
+            page=browser.new_page()
+            paths=[]
+            page.on("request",lambda r:paths.append(urlsplit(r.url).path))
+            stage="enrollment page"
+            page.goto(BASE)
+            page.wait_for_selector("#enrollment",state="visible",timeout=15000)
+            stage="local key issuance"
+            device=issue()
+            stage="browser registration"
+            page.evaluate("(v)=>{document.getElementById('enroll-payload').value=v;}",json.dumps(device))
+            page.locator("#enroll-submit").click()
+            page.wait_for_function("document.getElementById('enrollment-status').textContent.includes('Proof verified')",timeout=15000)
+            stage="local approval"
+            change("approve",device["device"])
+            stage="browser authentication"
+            page.locator("#device-auth").click()
+            page.wait_for_selector("#monitor",state="visible",timeout=15000)
+            stage="browser playback"
+            page.wait_for_function("document.getElementById('camera-select').options.length>1 || Number(document.getElementById('camera-select').value)>0",timeout=15000)
+            values=page.locator("#camera-select option").evaluate_all("xs=>xs.map(x=>x.value).filter(x=>Number(x)>0)")
+            assert values
+            page.select_option("#camera-select",values[0])
+            page.select_option("#protocol-select","HLS")
+            page.locator("#play").click()
+            page.wait_for_function("""()=>{const v=document.getElementById('video');return v.videoWidth>0&&v.currentTime>0&&document.getElementById('play-status').textContent==='Live'}""",timeout=40000)
+            assert any(x.startswith(PREFIX) and x.endswith(".m3u8") for x in paths)
+            assert any(x.startswith(PREFIX) and not x.endswith(".m3u8") for x in paths)
+            assert not any(x.startswith("/streams/hls/") for x in paths)
+            page.locator("#stop").click()
+            browser.close()
+            print("Chromium registration, Web Crypto and decoded encrypted HLS playback passed")
+    except Exception as exc:
+        # Never emit Playwright call logs: enrollment values may be present.
+        raise SystemExit("Browser encrypted integration failed at "+stage+" ("+type(exc).__name__+")") from None
+    finally:
+        if device: change("revoke",device["device"])
+
+if __name__=="__main__":
+    api_test()
+    browser_test()
