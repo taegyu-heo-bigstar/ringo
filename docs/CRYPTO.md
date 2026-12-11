@@ -174,6 +174,6 @@ The baseline Docker Compose deployment uses a shared network namespace for gatew
 See [local and remote experimental usage (KO)](guides/crypto.ko.md) / [EN](guides/crypto.en.md). Prior design diagrams and module names describe a logical target, not the literal implemented file layout.
 
 
-## Tailscale recommendation (advisory)
+## Tailscale version recommendation
 
-Recommend v1.106.0 or later stable release. No hard minimum. Host startup snapshot and client self-reported version are compared numerically; outdated/unknown versions never change authentication or media policy. Negotiated PQC remains UNKNOWN. [Guide](guides/tailscale-version.en.md).
+Recommend v1.106 or later stable release as deployment guidance only. No application version probe, warning or minimum version gate. Actual negotiated PQC is not independently verified.

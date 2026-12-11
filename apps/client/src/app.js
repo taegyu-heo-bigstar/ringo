@@ -7,11 +7,9 @@ import {createHistory} from "./views/death-note.js";
 import {createDiagnostics} from "./views/diagnostics.js";
 import {bindMonitor} from "./views/monitor.js";
 import {bindEnrollment} from "./views/enrollment.js";
-import {bindTailscaleVersion} from "./views/tailscale-version.js";
 
 const player = new PlayerController($("video"), state => { $("play-status").textContent = state; }, say);
 const settingsView=createSettings();
-const tailscaleVersion=bindTailscaleVersion();
 const history=createHistory();
 const diagnostics=createDiagnostics();
 const cameras=createCameras({player,showPage,history,settingsView});
@@ -33,8 +31,8 @@ let healthBusy=false;
 async function refreshHealth() {
     if (healthBusy) return;
     healthBusy=true;
-    try { const health=await api("/health"); $("connection").textContent="Host available"; tailscaleVersion.update(health.tailscale); }
-    catch { $("connection").textContent="Host unavailable / access denied"; tailscaleVersion.update(null); }
+    try { await api("/health"); $("connection").textContent="Host available"; }
+    catch { $("connection").textContent="Host unavailable / access denied"; }
     finally { healthBusy=false; }
 }
 setInterval(refreshHealth,10000);

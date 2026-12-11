@@ -51,7 +51,6 @@ services:
         restart: true
     environment:
       SNR_LOCAL_DEV: "${SNR_LOCAL_DEV:-0}"
-      SNR_TAILSCALE_HOST_VERSION: "${SNR_TAILSCALE_HOST_VERSION:-}"
       SNR_OWNER_LOGIN: "${SNR_OWNER_LOGIN:-}"
       SNR_PUBLIC_ORIGIN: "${SNR_PUBLIC_ORIGIN:-}"
       SNR_ENABLE_TEST_SOURCE: "${SNR_ENABLE_TEST_SOURCE:-0}"

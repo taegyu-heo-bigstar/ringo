@@ -99,6 +99,6 @@ The default container profile uses LL-HLS with CPU H.264 encoding. WebRTC, exter
 
 [MIT](LICENSE). Third-party components have their own licenses.
 
-## Tailscale version policy
+## Recommended Tailscale version
 
-Recommend the latest stable version at or above v1.106. No separate minimum supported version restriction; older clients receive advisory warnings only. [Version guide](docs/guides/tailscale-version.en.md).
+Recommend the latest stable version at or above v1.106. The application does not enforce a minimum version, query installed versions, or show version warnings. Negotiated PQC is not independently verified.

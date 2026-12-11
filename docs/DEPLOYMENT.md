@@ -79,6 +79,6 @@ See [REFACTORING](REFACTORING.md).
 
 The optional REQUIRED profile is explicitly gated by SNR_CRYPTO_EXPERIMENTAL=1, HLS and MediaMTX fmp4. OFF remains default. snr-keys is separate from snr-runtime; the backend creates /app/keys/store with owner-only POSIX permissions. Do not delete volumes during normal shutdown. This storage does not provide encryption at rest. Nginx proxies /streams/secure/ to the bounded backend media adapter; raw HLS access is denied by authorization in REQUIRED. See [crypto guide EN](guides/crypto.en.md) / [KO](guides/crypto.ko.md).
 
-## Tailscale version advisory and repository rename
+## Repository rename
 
-Repository is now ringo. Keep historical Compose project name shinigami-no-ringo to preserve existing runtime and key volumes. Host-side optional check passes a sanitized daemon version snapshot only; the browser uses local manual entry. No hard version gate or daemon socket access. [Guide](guides/tailscale-version.en.md).
+The repository is now ringo. Keep the historical Compose project name shinigami-no-ringo to preserve existing runtime and key volumes.

@@ -35,5 +35,3 @@ Docker is the preferred Host deployment; clients use a browser/PWA. Native execu
 - Infrastructure and deployment are separate from application source; root Compose commands are unchanged.
 
 Experimental QR-based application encryption (OFF by default): [한국어](docs/guides/crypto.ko.md) / [English](docs/guides/crypto.en.md).
-
-Tailscale version advisory: [한국어](docs/guides/tailscale-version.ko.md) / [English](docs/guides/tailscale-version.en.md). The historical Compose project name is retained to preserve existing volumes.

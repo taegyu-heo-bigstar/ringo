@@ -17,7 +17,6 @@ from .api.security import install_security
 from .api.crypto_routes import crypto_router
 from .application.crypto_sessions import CryptoService
 from .api.routes import camera_router, session_router, system_router
-from .domain.tailscale_version import host_advisory
 
 logger = logging.getLogger(__name__)
 
@@ -78,14 +77,6 @@ def create_app(settings=None, capture=None):
                 faults.event("CRY_KEY_STORE_UNAVAILABLE")
                 faults.close()
                 raise
-        app.state.tailscale_advisory = await asyncio.to_thread(host_advisory)
-        ts = app.state.tailscale_advisory
-        if ts["status"] == "BELOW_RECOMMENDED":
-            logging.getLogger("uvicorn.error").warning(
-                "Tailscale Host %s is below recommended %s; operation continues.",
-                ts["version"], ts["recommended_min"])
-        elif ts["status"] == "UNKNOWN":
-            logging.getLogger("uvicorn.error").info("Tailscale Host version unknown; operation continues.")
         store.finish_open("HOST_RESTART")
         for row in store.all("SELECT * FROM shinigami WHERE enabled=1"):
             await asyncio.to_thread(capture.start, row)

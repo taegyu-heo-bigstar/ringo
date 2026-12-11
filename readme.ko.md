@@ -99,6 +99,6 @@ docker compose --profile test run --build --rm --no-deps test
 
 [MIT](LICENSE). 서드파티 구성 요소는 각각의 라이선스를 따른다.
 
-## Tailscale 버전 정책
+## Tailscale 권장 버전
 
-권장 v1.106 이상 최신 안정 버전. 별도 최소 지원 버전 제한 없음. 미달 시 경고만 표시하며 기존 동작을 차단하지 않는다. [버전 검사 가이드](docs/guides/tailscale-version.ko.md).
+v1.106 이상 최신 안정 버전을 권장한다. 애플리케이션 자체의 최소 지원 버전 제한, 버전 조회 및 경고 기능은 두지 않는다. 실제 PQC 키 교환 여부는 별도 검증이 필요하다.

@@ -29,11 +29,11 @@ def session_router(sessions):
 def system_router(store, capture, settings, supervisor, faults, protocols, cameras):
     router = APIRouter()
     @router.get("/api/v1/system/status")
-    def system_status(request: Request):
+    def system_status():
         snapshot = supervisor.snapshot()
         snapshot.update({"version":"0.0.1", "active_sessions": store.one(
             "SELECT COUNT(*) AS n FROM death_note WHERE status='ACTIVE'")["n"],
-            "protocols": protocols, "faults": faults.snapshot(20), "tailscale": request.app.state.tailscale_advisory})
+            "protocols": protocols, "faults": faults.snapshot(20)})
         return snapshot
 
     @router.get("/api/v1/system/faults")
@@ -76,9 +76,9 @@ def system_router(store, capture, settings, supervisor, faults, protocols, camer
         return Response(status_code=204)
 
     @router.get("/api/v1/health")
-    def health(request: Request):
+    def health():
         store.one("SELECT 1")
-        return {"status": "ok", "version": "0.0.1", "tailscale": request.app.state.tailscale_advisory}
+        return {"status": "ok", "version": "0.0.1"}
 
     @router.get("/api/v1/devices/cameras")
     def devices():
