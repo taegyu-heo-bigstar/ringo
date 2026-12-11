@@ -3,7 +3,7 @@
 .venv
 **/__pycache__
 **/*.pyc
-.pytest_cache
+**/.pytest_cache
 .env
 .env.*
 runtime
@@ -13,6 +13,5 @@ runtime
 **/*.log
 **/*.pem
 **/*.key
-frontend/node_modules
-frontend/vendor
-frontend/icons/*.png
+**/node_modules
+apps/client/dist

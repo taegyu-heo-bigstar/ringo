@@ -12,6 +12,6 @@ runtime/
 *.log
 *.key
 *.pem
-frontend/node_modules/
-frontend/vendor/
-frontend/icons/*.png
+apps/client/node_modules/
+apps/client/dist/
+contracts/openapi.json

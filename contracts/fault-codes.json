@@ -1,0 +1,137 @@
+{
+  "version": "0.0.1",
+  "codes": {
+    "CAP_DEVICE_UNAVAILABLE": {
+      "severity": "ERROR",
+      "client_reportable": false
+    },
+    "ENC_START_FAILED": {
+      "severity": "ERROR",
+      "client_reportable": false
+    },
+    "ENC_PROCESS_EXITED": {
+      "severity": "ERROR",
+      "client_reportable": false
+    },
+    "ENC_PROCESS_STALLED": {
+      "severity": "ERROR",
+      "client_reportable": false
+    },
+    "ENC_PROCESS_MISSING": {
+      "severity": "ERROR",
+      "client_reportable": false
+    },
+    "STR_CONTROL_UNAVAILABLE": {
+      "severity": "ERROR",
+      "client_reportable": false
+    },
+    "STR_NOT_READY": {
+      "severity": "ERROR",
+      "client_reportable": false
+    },
+    "PLY_START_TIMEOUT": {
+      "severity": "ERROR",
+      "client_reportable": true
+    },
+    "PLY_FRAME_FREEZE": {
+      "severity": "ERROR",
+      "client_reportable": true
+    },
+    "PLY_BUFFER_TIMEOUT": {
+      "severity": "ERROR",
+      "client_reportable": true
+    },
+    "PLY_PLAYBACK_FAILED": {
+      "severity": "ERROR",
+      "client_reportable": true
+    },
+    "PLY_PROTOCOL_UNAVAILABLE": {
+      "severity": "WARNING",
+      "client_reportable": true
+    },
+    "PLY_UNSAFE_ENDPOINT": {
+      "severity": "WARNING",
+      "client_reportable": true
+    },
+    "NET_API_UNAVAILABLE": {
+      "severity": "WARNING",
+      "client_reportable": true
+    },
+    "SES_HEARTBEAT_TIMEOUT": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "SES_RECORD_FAILED": {
+      "severity": "ERROR",
+      "client_reportable": true
+    },
+    "SEC_ACCESS_DENIED": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "SEC_ORIGIN_DENIED": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "SEC_SESSION_OWNER_MISMATCH": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "SEC_MEDIA_DENIED": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "DB_OPERATION_FAILED": {
+      "severity": "ERROR",
+      "client_reportable": false
+    },
+    "DB_CORRUPTED": {
+      "severity": "CRITICAL",
+      "client_reportable": false
+    },
+    "DB_LOCKED": {
+      "severity": "ERROR",
+      "client_reportable": false
+    },
+    "SYS_DISK_LOW": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "SYS_DISK_FULL": {
+      "severity": "CRITICAL",
+      "client_reportable": false
+    },
+    "SYS_DISK_CRITICAL": {
+      "severity": "CRITICAL",
+      "client_reportable": false
+    },
+    "SYS_MEMORY_LOW": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "SYS_CPU_HIGH": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "SYS_CLOCK_CHANGED": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "DEP_SUPERVISION_FAILED": {
+      "severity": "ERROR",
+      "client_reportable": false
+    },
+    "DEP_RECOVERY_EXHAUSTED": {
+      "severity": "ERROR",
+      "client_reportable": false
+    },
+    "CFG_INVALID_VALUE": {
+      "severity": "WARNING",
+      "client_reportable": false
+    },
+    "CFG_CONFLICT": {
+      "severity": "WARNING",
+      "client_reportable": false
+    }
+  }
+}

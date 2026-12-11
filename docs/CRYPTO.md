@@ -111,13 +111,13 @@ Unsupported profile, invalid tag, unknown/revoked key, nonce exhaustion, replay 
 ## 7. Proposed directory layout
 
 ```text
-backend/infrastructure/crypto/
+apps/server/src/snr_server/infrastructure/crypto/
     base.py
     aes_gcm.py
     key_manager.py
     nonce_manager.py
     policy.py
-frontend/js/crypto/
+apps/client/src/crypto/
     decryptor.js
     key-manager.js
     crypto-worker.js
@@ -158,3 +158,5 @@ The baseline Docker Compose deployment uses a shared network namespace for gatew
 - RFC 8216 (HLS): https://www.rfc-editor.org/rfc/rfc8216
 - W3C WebRTC Encoded Transform: https://www.w3.org/TR/webrtc-encoded-transform/
 - MediaMTX configuration: https://mediamtx.org/docs/references/configuration-file
+
+The server/client module split preserves the planned sender/receiver encryption boundaries. No crypto implementation is activated by the refactor.

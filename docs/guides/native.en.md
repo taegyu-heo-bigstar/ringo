@@ -40,9 +40,9 @@ git clone -b dev https://github.com/taegyu-heo-bigstar/shinigami-no-ringo.git
 cd shinigami-no-ringo
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
-npm install --prefix frontend
-python scripts/setup_assets.py
+python -m pip install -r apps/server/requirements-dev.txt
+npm install --prefix apps/client
+python apps/client/scripts/build.py --prepare-runtime
 ```
 
 On Windows PowerShell, activate using `.venv\Scripts\Activate.ps1` or directly use the virtual environment's Python.
@@ -50,13 +50,13 @@ On Windows PowerShell, activate using `.venv\Scripts\Activate.ps1` or directly u
 Start MediaMTX in one terminal:
 
 ```bash
-mediamtx config/mediamtx.yml
+mediamtx infrastructure/mediamtx/mediamtx.yml
 ```
 
 Start the API in another terminal (local development only):
 
 ```bash
-SNR_LOCAL_DEV=1 SNR_ENABLE_TEST_SOURCE=1 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-proxy-headers
+SNR_LOCAL_DEV=1 SNR_ENABLE_TEST_SOURCE=1 python -m uvicorn snr_server.main:app --app-dir apps/server/src --host 127.0.0.1 --port 8000 --workers 1 --no-proxy-headers
 ```
 
 PowerShell equivalent:
@@ -64,17 +64,17 @@ PowerShell equivalent:
 ```powershell
 $env:SNR_LOCAL_DEV="1"
 $env:SNR_ENABLE_TEST_SOURCE="1"
-python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-proxy-headers
+python -m uvicorn snr_server.main:app --app-dir apps/server/src --host 127.0.0.1 --port 8000 --workers 1 --no-proxy-headers
 ```
 
 Start Nginx with the repository as its prefix (absolute path ending in a separator):
 
 ```bash
-nginx -p "$PWD/" -c config/nginx.conf -t
-nginx -p "$PWD/" -c config/nginx.conf
+nginx -p "$PWD/" -c infrastructure/nginx/nginx.conf -t
+nginx -p "$PWD/" -c infrastructure/nginx/nginx.conf
 ```
 
-PowerShell: `nginx -p "$($PWD.Path)/" -c config/nginx.conf`.
+PowerShell: `nginx -p "$($PWD.Path)/" -c infrastructure/nginx/nginx.conf`.
 
 Open http://127.0.0.1:8080. In Shinigami, summon the synthetic test source or an available camera, then select it in Monitor and press Play. Default LL-HLS is a provisional profile. Stop Nginx with the same prefix and `-s stop`; stop Uvicorn and MediaMTX in their terminals. Runtime files are ignored by Git.
 
@@ -93,7 +93,7 @@ Open http://127.0.0.1:8080. In Shinigami, summon the synthetic test source or an
 ## Tests
 
 ```bash
-python -m pytest -q
+python -m pytest apps/server -q
 ```
 
 The test suite uses simulated capture devices; it does not prove physical-camera, browser, Tailscale or MediaMTX integration. Test execution results have not been established for this preview.

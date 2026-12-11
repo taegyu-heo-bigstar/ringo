@@ -414,77 +414,43 @@ Compose의 FastAPI 및 MediaMTX 리스너는 공유 네임스페이스 내부 �
 ## 12. 디렉터리 구조
 
 ```text
-shinigami-no-ringo/
-├── README.md
-├── LICENSE
-├── .gitignore
-├── Dockerfile
-├── compose.yaml
-├── compose.camera.yaml
-├── .dockerignore
-├── .env.example
-├── pyproject.toml
-├── docs/
-│   ├── SRS.md
-│   ├── FDS.md
-│   ├── SDS.md
-│   ├── UID.md
-│   ├── ERD.md
-│   ├── API.md
-│   └── TEST.md
-├── backend/
-│   ├── main.py
-│   ├── core/
-│   │   ├── config.py
-│   │   ├── database.py
-│   │   └── errors.py
-│   ├── routers/
-│   │   ├── shinigami.py
-│   │   ├── death_note.py
-│   │   ├── sessions.py
-│   │   └── system.py
-│   ├── schemas/
-│   │   ├── shinigami.py
-│   │   ├── death_note.py
-│   │   └── session.py
-│   ├── services/
-│   │   ├── shinigami_service.py
-│   │   ├── death_note_service.py
-│   │   └── session_service.py
-│   ├── repositories/
-│   │   ├── shinigami_repository.py
-│   │   └── death_note_repository.py
-│   ├── infrastructure/
-│   │   ├── capture/ (base.py, ffmpeg.py)
-│   │   ├── media/ (base.py, mediamtx.py)
-│   │   ├── identity/ (tailscale.py)
-│   │   └── diagnostics/ (collector.py)
-│   └── database/migrations/001_initial.sql
-├── frontend/
-│   ├── index.html
-│   ├── manifest.json
-│   ├── icons/
-│   ├── css/style.css
-│   ├── js/
-│   │   ├── app.js
-│   │   ├── router.js
-│   │   ├── api-client.js
-│   │   ├── player-controller.js
-│   │   ├── session-client.js
-│   │   ├── players/ (base, hls, webrtc)
-│   │   └── views/ (monitor, shinigami, death-note, settings, diagnostics)
-│   └── vendor/
-├── config/ (app.example.json, mediamtx.yml, nginx.conf)
-├── scripts/ (start.ps1, stop.ps1, start.sh, stop.sh)
-├── tests/ (unit, integration, security, benchmark)
-└── runtime/ (data, logs, results)
+apps/
+  server/
+    src/snr_server/
+      main.py
+      settings.py
+      api/ (routes, security)
+      application/ (cameras, sessions, supervisor)
+      domain/ (models, schemas, errors, identity, contracts)
+      infrastructure/ (capture, persistence/database, faults)
+    tests/
+    Dockerfile
+    requirements.txt
+    requirements-dev.txt
+    pyproject.toml
+  client/
+    src/ (api, controllers, players, views, styles, app.js)
+    public/
+    scripts/build.py
+    tests/
+    package.json
+    Dockerfile
+contracts/ (api-routes.json, fault-codes.json)
+infrastructure/ (nginx, mediamtx)
+deployment/docker/entrypoint.py
+tests/integration/smoke.py
+scripts/export_openapi.py
+docs/
+compose.yaml
+compose.camera.yaml
+.env.example
 ```
 
-논리적 목표 구조이며 필요한 파일부터 생성한다. 미구현 모듈을 모두 사전 생성하지 않는다.
+Server와 Client는 동일 Monorepo에 두되 소스, 빌드, 시험 경계를 분리한다. 공통 계약은 contracts에서 관리한다. Server composition root에서 서비스 및 라우터를 조립한다. 서비스는 일부 HTTP 타입 및 SQL에 직접 의존하므로 완전한 Clean Architecture/Repository abstraction이라고 보지는 않는다. Client 빌드는 정적 리소스와 공통 장애 코드 모듈을 dist에 생성한다. HTTP 및 데이터 호환성, 기존 Named Volume과 네트워크 경계를 유지한다. [REFACTORING](REFACTORING.md) 참조.
 
 ## 13. 운영 및 장애 복구
 
-Compose 기본 실행: Dockerfile의 gateway/backend 대상 빌드, gateway → MediaMTX → backend 시작. backend는 Control API 준비를 확인한 뒤 Uvicorn을 시작한다. Healthcheck는 gateway/API와 미디어 서버 응답을 검증하되 실제 영상 출력은 보증하지 않는다. gateway 교체 시 전체 스택 down/up을 사용하고 Named Volume을 보존한다. Linux 물리 카메라는 compose.camera.yaml로 명시적 매핑한다. Windows/macOS Docker Desktop은 합성 영상 기준이며 네이티브 장치 연결은 별도 검증한다. 아래 일반적인 생명주기 설명은 네이티브 구성에도 적용된다.
+Compose 기본 실행: apps/client/Dockerfile 및 apps/server/Dockerfile 독립 빌드, gateway → MediaMTX → backend 시작. backend는 Control API 준비를 확인한 뒤 Uvicorn을 시작한다. Healthcheck는 gateway/API와 미디어 서버 응답을 검증하되 실제 영상 출력은 보증하지 않는다. gateway 교체 시 전체 스택 down/up을 사용하고 Named Volume을 보존한다. Linux 물리 카메라는 compose.camera.yaml로 명시적 매핑한다. Windows/macOS Docker Desktop은 합성 영상 기준이며 네이티브 장치 연결은 별도 검증한다. 아래 일반적인 생명주기 설명은 네이티브 구성에도 적용된다.
 
 
 실행 순서: Tailscale 확인 → 설정 검증 → MediaMTX → FastAPI/DB 초기화 → 활성 카메라 조회 → FFmpeg → Nginx → Serve 확인 → 준비 상태 검증.
@@ -594,6 +560,8 @@ RTSP/TCP, RTSP/UDP, HLS, LL-HLS, WebRTC를 동일 영상 입력 및 인코딩 �
 
 | ADR-021 | 공통 장애 코드, 독립 로컬 저널 및 제한된 자동 복구 |
 
+| ADR-022 | Server/Client Monorepo 내부 분리, 독립 빌드 및 공통 계약 |
+
 ## 18. 미확정 사항
 
 Host OS, 카메라 식별, 최종 코덱·프로토콜·인코딩 설정, 미디어 서버 최종 선택, Docker 실환경 호환성 및 물리 장치 접근, 원본 IP 전달, 미디어 세션 매핑, Private CA 구현체, 로그 보관 기간. FastAPI/sqlite3, ID 기반 경로, Heartbeat 및 포트 수치는 잠정 설계값이다. MVP 및 Docker 구성 파일은 구현되었으나 실제 구동·통합 테스트는 아직 수행하지 않았다.
@@ -631,3 +599,4 @@ Host OS, 카메라 식별, 최종 코덱·프로토콜·인코딩 설정, 미디
 | 0.0.1 | 2026-12-10 | 추가 암호화 확장 경계, ADR-018 및 Phase 7 추가 |
 | 0.0.1 | 2026-12-10 | Docker Compose 기본 배포 및 운영·보안 설계 갱신(ADR-019~020) |
 | 0.0.1 | 2026-12-11 | 공통 장애 관리 및 Diagnostics 초기 구현 설계 반영 |
+| 0.0.1 | 2026-12-11 | Server/Client 분리, 공통 계약 및 독립 빌드 반영 |

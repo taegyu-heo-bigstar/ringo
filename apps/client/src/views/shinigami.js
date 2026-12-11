@@ -1,0 +1,91 @@
+import {$,say,run,options,element,button,displayObject} from "./dom.js";
+import {api} from "../api/http-client.js";
+export function createCameras({player,showPage,history,settingsView}) {
+    let cameras=[], protocols=[];
+function renderCameras() {
+    const list = $("camera-list");
+    list.replaceChildren();
+    if (!cameras.length) list.append(element("p", "No Shinigami summoned."));
+    for (const c of cameras) {
+        const card = element("article", undefined, "camera-card");
+        card.append(element("h3", c.name), element("p", c.status),
+            element("p", c.width + " × " + c.height + " · " + c.fps + " FPS · " + c.codec, "muted"));
+        const actions = element("div", undefined, "toolbar");
+        const view = button("View", async () => {
+            await showPage("monitor"); $("camera-select").value = String(c.id);
+        });
+        view.disabled = !c.enabled;
+        actions.append(view,
+            button("Details", async () => displayObject("camera-detail", await api("/shinigami/" + c.id))),
+            button("Edit", () => openForm(c)),
+            button(c.enabled ? "Disable" : "Enable", async () => {
+                if (c.enabled && !confirm("Disable this Shinigami and stop its stream?")) return;
+                if (player.current?.cameraId === c.id) player.stop("USER_STOP");
+                await api("/shinigami/" + c.id + (c.enabled ? "/disable" : "/enable"), {method:"POST"});
+                await refreshCameras();
+            }),
+            button("History", async () => {
+                await showPage("death-note"); $("filter-camera").value = String(c.id);
+                history.reset(); await history.refresh();
+            }));
+        if (c.enabled && ["ERROR","OFFLINE"].includes(c.status)) actions.append(button("Retry", async () => {
+            await api("/shinigami/" + c.id + "/enable", {method:"POST"}); await refreshCameras();
+        }));
+        card.append(actions); list.append(card);
+    }
+}
+async function refreshCameras() {
+    const [list, settings] = await Promise.all([api("/shinigami"),api("/system/protocols")]);
+    cameras = list; protocols = settings.protocols;
+    const selected = $("camera-select").value || settingsView.get().camera;
+    options($("camera-select"), cameras.filter(c => c.enabled).map(c => [c.id,c.name + " (" + c.status + ")"]),selected,"Select camera");
+    options($("protocol-select"),protocols.map(p => [p,p]),$("protocol-select").value || settingsView.get().protocol);
+    options($("filter-camera"),cameras.map(c => [c.id,c.name]),$("filter-camera").value,"All");
+    options($("default-camera"),cameras.map(c => [c.id,c.name]),settingsView.get().camera,"None");
+    options($("default-protocol"),protocols.map(p => [p,p]),settingsView.get().protocol,"Automatic");
+    $("default-stats").checked = Boolean(settingsView.get().stats);
+    renderCameras();
+}
+async function openForm(c = null) {
+    const devices = await api("/devices/cameras");
+    const items = devices.map(d => [d.identifier,d.label + " (" + d.kind + ")"]);
+    if (c && !devices.some(d => d.identifier === c.device_identifier))
+        items.push([c.device_identifier,c.device_identifier + " (unavailable)"]);
+    options($("device"),items,c?.device_identifier,"Select device");
+    $("camera-form").reset();
+    if (c) $("device").value = c.device_identifier;
+    $("edit-id").value = c?.id ?? "";
+    $("name").value = c?.name ?? "";
+    $("description").value = c?.description ?? "";
+    $("width").value = c?.width ?? 1280;
+    $("height").value = c?.height ?? 720;
+    $("fps").value = c?.fps ?? 30;
+    $("bitrate").value = c ? c.bitrate_kbps ?? "" : 2000;
+    $("gop").value = c?.gop_size ?? "";
+    $("enabled").checked = c?.enabled ?? true;
+    $("form-title").textContent = c ? "Edit Shinigami" : "Summon a Shinigami";
+    $("save-camera").textContent = c ? "Save" : "Summon";
+    $("camera-form").hidden = false;
+    $("camera-form").scrollIntoView({block:"nearest"});
+}
+$("refresh-cameras").onclick = run(refreshCameras);
+$("new-camera").onclick = run(()=>openForm());
+$("cancel-camera").onclick = ()=>{ $("camera-form").hidden = true; };
+$("camera-form").onsubmit = run(async event => {
+    event.preventDefault();
+    const id = $("edit-id").value;
+    const payload = {
+        name:$("name").value.trim() || null, device_identifier:$("device").value,
+        description:$("description").value || null, width:Number($("width").value),height:Number($("height").value),
+        fps:Number($("fps").value),codec:"h264",bitrate_kbps:$("bitrate").value?Number($("bitrate").value):null,
+        gop_size:$("gop").value?Number($("gop").value):null,enabled:$("enabled").checked
+    };
+    if (id && !confirm("Save changes? Stream settings may interrupt playback.")) return;
+    $("save-camera").disabled = true;
+    try {
+        await api("/shinigami"+(id?"/"+id:""),{method:id?"PATCH":"POST",body:payload});
+        $("camera-form").hidden = true; await refreshCameras();
+    } finally { $("save-camera").disabled = false; }
+});
+    return {refresh:refreshCameras};
+}

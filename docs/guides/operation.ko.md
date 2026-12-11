@@ -115,3 +115,7 @@ docker compose --profile test run --build --rm --no-deps test
 | 재시작 | 데이터 유지 및 활성 카메라 재기동 |
 
 현재 Docker 실행 및 위 인수 시험은 미수행 상태다.
+
+## 독립 개발 시험
+
+Server는 apps/server에서, Client는 apps/client에서 관리한다. Client 로컬 빌드 및 시험: `npm install --prefix apps/client`, `python apps/client/scripts/build.py`, `npm test --prefix apps/client`. OpenAPI는 서버 CI에서 파일로 내보내고 운영 HTTP 경로로 노출하지 않는다. 합성 영상 HTTP 통합 시험은 격리된 로컬 테스트 스택에서만 `python tests/integration/smoke.py`로 실행한다. 실제 운영 DB나 카메라에서 실행하지 않는다. [분리 작업 명세](../REFACTORING.md) 참조.

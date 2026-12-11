@@ -40,9 +40,9 @@ git clone -b dev https://github.com/taegyu-heo-bigstar/shinigami-no-ringo.git
 cd shinigami-no-ringo
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
-npm install --prefix frontend
-python scripts/setup_assets.py
+python -m pip install -r apps/server/requirements-dev.txt
+npm install --prefix apps/client
+python apps/client/scripts/build.py --prepare-runtime
 ```
 
 Windows PowerShell에서는 `.venv\Scripts\Activate.ps1`로 가상 환경을 활성화하거나 가상 환경의 Python을 직접 사용한다.
@@ -50,13 +50,13 @@ Windows PowerShell에서는 `.venv\Scripts\Activate.ps1`로 가상 환경을 활
 첫 번째 터미널에서 MediaMTX를 실행한다.
 
 ```bash
-mediamtx config/mediamtx.yml
+mediamtx infrastructure/mediamtx/mediamtx.yml
 ```
 
 다른 터미널에서 API를 실행한다(로컬 개발 전용).
 
 ```bash
-SNR_LOCAL_DEV=1 SNR_ENABLE_TEST_SOURCE=1 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-proxy-headers
+SNR_LOCAL_DEV=1 SNR_ENABLE_TEST_SOURCE=1 python -m uvicorn snr_server.main:app --app-dir apps/server/src --host 127.0.0.1 --port 8000 --workers 1 --no-proxy-headers
 ```
 
 PowerShell에서 실행하는 경우:
@@ -64,17 +64,17 @@ PowerShell에서 실행하는 경우:
 ```powershell
 $env:SNR_LOCAL_DEV="1"
 $env:SNR_ENABLE_TEST_SOURCE="1"
-python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-proxy-headers
+python -m uvicorn snr_server.main:app --app-dir apps/server/src --host 127.0.0.1 --port 8000 --workers 1 --no-proxy-headers
 ```
 
 리포지토리를 Nginx의 prefix로 지정하여 실행한다(구분자로 끝나는 절대 경로).
 
 ```bash
-nginx -p "$PWD/" -c config/nginx.conf -t
-nginx -p "$PWD/" -c config/nginx.conf
+nginx -p "$PWD/" -c infrastructure/nginx/nginx.conf -t
+nginx -p "$PWD/" -c infrastructure/nginx/nginx.conf
 ```
 
-PowerShell: `nginx -p "$($PWD.Path)/" -c config/nginx.conf`.
+PowerShell: `nginx -p "$($PWD.Path)/" -c infrastructure/nginx/nginx.conf`.
 
 http://127.0.0.1:8080에 접속한다. Shinigami에서 합성 테스트 영상 소스 또는 사용 가능한 카메라를 등록하고, Monitor에서 선택한 후 Play를 누른다. 기본 LL-HLS는 잠정 프로파일이다. Nginx는 동일한 prefix에 `-s stop` 옵션을 사용하여 종료하고, Uvicorn과 MediaMTX는 각 터미널에서 종료한다. 런타임 파일은 Git 관리 대상에서 제외된다.
 
@@ -93,7 +93,7 @@ http://127.0.0.1:8080에 접속한다. Shinigami에서 합성 테스트 영상 �
 ## 테스트
 
 ```bash
-python -m pytest -q
+python -m pytest apps/server -q
 ```
 
 테스트는 모의 영상 수집 장치를 사용하므로 실제 카메라, 브라우저, Tailscale 및 MediaMTX 통합 동작을 입증하지 않는다. 이번 개발 프리뷰의 테스트 실행 결과는 아직 확인되지 않았다.

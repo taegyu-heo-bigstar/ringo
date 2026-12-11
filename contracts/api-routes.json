@@ -1,0 +1,58 @@
+{
+  "version": "0.0.1",
+  "paths": {
+    "/api/v1/health": {
+      "get": 200
+    },
+    "/api/v1/devices/cameras": {
+      "get": 200
+    },
+    "/api/v1/system/protocols": {
+      "get": 200
+    },
+    "/api/v1/system/status": {
+      "get": 200
+    },
+    "/api/v1/system/faults": {
+      "get": 200
+    },
+    "/api/v1/system/faults/client": {
+      "post": 202
+    },
+    "/api/v1/shinigami": {
+      "get": 200,
+      "post": 201
+    },
+    "/api/v1/shinigami/{cid}": {
+      "get": 200,
+      "patch": 200
+    },
+    "/api/v1/shinigami/{cid}/enable": {
+      "post": 200
+    },
+    "/api/v1/shinigami/{cid}/disable": {
+      "post": 200
+    },
+    "/api/v1/shinigami/{cid}/status": {
+      "get": 200
+    },
+    "/api/v1/shinigami/{cid}/endpoints": {
+      "get": 200
+    },
+    "/api/v1/sessions": {
+      "post": 201
+    },
+    "/api/v1/sessions/{sid}/heartbeat": {
+      "post": 200
+    },
+    "/api/v1/sessions/{sid}/close": {
+      "post": 200
+    },
+    "/api/v1/death-note": {
+      "get": 200
+    },
+    "/api/v1/death-note/{rid}": {
+      "get": 200
+    }
+  }
+}

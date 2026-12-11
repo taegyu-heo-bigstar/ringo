@@ -5,7 +5,7 @@ services:
   gateway:
     build:
       context: .
-      target: gateway
+      dockerfile: apps/client/Dockerfile
     ports:
       - "127.0.0.1:8080:8080"
     networks:
@@ -27,7 +27,7 @@ services:
         condition: service_started
         restart: true
     volumes:
-      - ./config/mediamtx.yml:/mediamtx.yml:ro
+      - ./infrastructure/mediamtx/mediamtx.yml:/mediamtx.yml:ro
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -37,7 +37,8 @@ services:
   backend:
     build:
       context: .
-      target: backend
+      dockerfile: apps/server/Dockerfile
+      target: runtime
     network_mode: "service:gateway"
     depends_on:
       gateway:
@@ -64,7 +65,7 @@ services:
       - no-new-privileges:true
     cap_drop: [ALL]
     healthcheck:
-      test: ["CMD", "python", "scripts/docker_entrypoint.py", "--health"]
+      test: ["CMD", "python", "deployment/docker/entrypoint.py", "--health"]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -75,6 +76,7 @@ services:
     profiles: ["test"]
     build:
       context: .
+      dockerfile: apps/server/Dockerfile
       target: test
     network_mode: none
     init: true

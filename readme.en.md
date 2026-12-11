@@ -66,6 +66,19 @@ Open http://127.0.0.1:8080. Summon the synthetic source in Shinigami, select it 
 
 Linux rootful Docker can map an explicit V4L2 device using compose.camera.yaml. Windows Docker Desktop does not automatically expose native DirectShow devices to Linux containers; use the synthetic source or the native alternative unless USB/IP has been verified. PC/mobile clients only require a browser and Tailscale for remote access.
 
+## Repository layout
+
+| Path | Responsibility |
+|---|---|
+| apps/server/ | FastAPI server, independent Dockerfile and pytest |
+| apps/client/ | Shared PC/mobile PWA, independent Dockerfile and Node tests |
+| contracts/ | Public route/status contract and shared fault catalog |
+| infrastructure/ | Nginx and MediaMTX configuration |
+| deployment/docker/ | Container entrypoint |
+| tests/integration/ | Synthetic video HTTP integration checks |
+
+Build separately: `docker compose build backend`, `docker compose build gateway`. Neither image builds the other application's source. Integrated Compose commands remain unchanged. See [REFACTORING](docs/REFACTORING.md).
+
 ## Development and verification
 
 ```bash

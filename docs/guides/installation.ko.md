@@ -53,6 +53,15 @@ SNR_CAMERA_DEVICE=/dev/video0
 
 기본 예제는 fail-closed(로컬 모드 OFF, 원격 계정/Origin 미설정 시 백엔드 시작 거부)다. 로컬 개발 모드를 Serve에 노출하지 않는다. 원격 모드는 [운영 가이드](operation.ko.md) 참조.
 
+## 독립 빌드
+
+```bash
+docker compose build backend
+docker compose build gateway
+```
+
+각 Dockerfile은 apps/server 및 apps/client 아래에 위치하며 contracts의 공통 정의를 사용한다. 통합 Compose 실행 및 데이터 경로는 유지된다.
+
 ## 3. 합성 영상으로 최초 실행
 
 ```bash

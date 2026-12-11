@@ -21,8 +21,15 @@ Docker is the preferred Host deployment; clients use a browser/PWA. Native execu
 
 ## Design specifications / 설계 문서
 
-[SRS](docs/SRS.md) · [FDS](docs/FDS.md) · [SDS](docs/SDS.md) · [ERD](docs/ERD.md) · [UID](docs/UID.md) · [CRYPTO](docs/CRYPTO.md) · [FAULTS](docs/FAULTS.md)
+[SRS](docs/SRS.md) · [FDS](docs/FDS.md) · [SDS](docs/SDS.md) · [ERD](docs/ERD.md) · [UID](docs/UID.md) · [CRYPTO](docs/CRYPTO.md) · [FAULTS](docs/FAULTS.md) · [REFACTORING](docs/REFACTORING.md)
 
 ## License / 라이선스
 
 [MIT](LICENSE)
+
+## Repository layout / 저장소 구조
+
+- [Server](apps/server/README.md): FastAPI / FFmpeg / SQLite
+- [Client](apps/client/README.md): shared PC/mobile PWA
+- [Contracts](contracts/README.md): shared API and fault definitions
+- Infrastructure and deployment are separate from application source; root Compose commands are unchanged.

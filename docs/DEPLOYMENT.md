@@ -25,12 +25,12 @@ flowchart LR
 
 | Service | Image/build | Responsibility |
 |---|---|---|
-| gateway | Dockerfile gateway target, nginx:1.28-alpine | Static PWA and HTTP reverse proxy; owns the network namespace |
-| backend | Dockerfile backend target, python:3.12-slim-bookworm | FastAPI, SQLite, FFmpeg, camera and session lifecycle |
+| gateway | apps/client/Dockerfile, nginx:1.28-alpine | Static PWA and HTTP reverse proxy; owns the network namespace |
+| backend | apps/server/Dockerfile runtime target, python:3.12-slim-bookworm | FastAPI, SQLite, FFmpeg, camera and session lifecycle |
 | mediamtx | bluenviron/mediamtx:1.22.1 | RTSP ingest, LL-HLS distribution |
-| test | Dockerfile test target; optional profile | Isolated mock-device pytest; no production volume |
+| test | apps/server/Dockerfile test target; optional profile | Isolated mock-device pytest; no production volume |
 
-Node.js 22 and Python are used in asset build stages; only generated frontend resources are copied into gateway. Backend and MediaMTX share the gateway network namespace with network_mode: service:gateway. This preserves existing loopback-only contracts without exposing a new backend listener. This is a deployment grouping of mutually trusted services, not a security boundary between them. Host Tailscale is intentionally outside Compose, avoiding a privileged VPN container.
+Node.js 22 and Python are used in the independent client asset build; only generated dist/ resources are copied into gateway. Server and client Dockerfiles consume only their own source plus shared contracts from the root build context. Compose service names, shared namespace, port mapping and runtime volume remain unchanged. Backend and MediaMTX share the gateway network namespace with network_mode: service:gateway. This preserves existing loopback-only contracts without exposing a new backend listener. This is a deployment grouping of mutually trusted services, not a security boundary between them. Host Tailscale is intentionally outside Compose, avoiding a privileged VPN container.
 
 Only gateway has a published port: Host 127.0.0.1:8080. The dedicated bridge must not be joined by unrelated containers. Do not use host networking or privileged mode. The backend and MediaMTX drop all Linux capabilities; device access is explicit. The initial deployment assumes a trusted rootful Docker Host, and Docker Engine >=28 or current Docker Desktop.
 
@@ -65,3 +65,12 @@ None of these execution checks has yet been performed in the authoring environme
 - Docker port publishing: https://docs.docker.com/engine/network/port-publishing/
 - MediaMTX: https://mediamtx.org/docs/features/configuration
 - USB/IP: https://docs.docker.com/desktop/features/usbip/
+
+## Independent builds and verification
+
+- `docker compose build backend`
+- `docker compose build gateway`
+- `docker compose --profile test run --build --rm --no-deps test`
+- Integration CI runs isolated synthetic playback HTTP and volume persistence checks. Actual browser/physical device tests remain manual.
+
+See [REFACTORING](REFACTORING.md).

@@ -113,3 +113,7 @@ Compose에서는 기존 두 테이블과 스키마를 그대로 유지하며 snr
 - https://www.sqlite.org/lang_createtable.html
 - https://www.sqlite.org/foreignkeys.html
 - [SDS](SDS.md)
+
+## 프로그램 분리 이후 저장 책임
+
+SQLite는 Server의 infrastructure/persistence/database.py에서 관리한다. Client는 REST API를 통해서만 데이터를 조회/변경하며 DB 파일에 접근하지 않는다. 기존 스키마, Named Volume 및 /app/runtime/data/shinigami.db 경로는 유지한다.

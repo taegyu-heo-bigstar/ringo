@@ -51,6 +51,15 @@ SNR_CAMERA_DEVICE=/dev/video0
 
 The supplied example fails closed by default (local mode off; remote credentials/origin must be configured). Never expose local development through Serve. See the [operation guide](operation.en.md) for remote mode.
 
+## Independent builds
+
+```bash
+docker compose build backend
+docker compose build gateway
+```
+
+Each application has its own Dockerfile under apps/server or apps/client and consumes shared definitions from contracts. Integrated Compose and data paths are unchanged.
+
 ## 3. First run with synthetic video
 
 ```bash

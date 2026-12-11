@@ -66,6 +66,19 @@ http://127.0.0.1:8080에 접속한다. Shinigami에서 합성 영상 소스를 �
 
 Linux의 rootful Docker에서는 compose.camera.yaml로 V4L2 카메라를 명시적으로 매핑한다. Windows Docker Desktop의 Linux 컨테이너에는 네이티브 DirectShow 장치가 자동 전달되지 않는다. USB/IP가 검증되기 전에는 합성 영상 또는 네이티브 실행 경로를 사용한다. 원격 PC/모바일에는 브라우저와 Tailscale만 필요하다.
 
+## 저장소 구조
+
+| 경로 | 책임 |
+|---|---|
+| apps/server/ | FastAPI 서버, 독립 Dockerfile 및 pytest |
+| apps/client/ | PC/모바일 공통 웹/PWA, 독립 Dockerfile 및 Node 시험 |
+| contracts/ | API 경로/응답 코드 계약, 공통 장애 카탈로그 |
+| infrastructure/ | Nginx, MediaMTX 설정 |
+| deployment/docker/ | 컨테이너 실행 진입점 |
+| tests/integration/ | 합성 영상 HTTP 통합 검증 |
+
+빌드: `docker compose build backend`, `docker compose build gateway`. 두 이미지는 상대 애플리케이션 소스를 빌드하지 않는다. 기존 통합 실행 명령은 동일하다. 상세: [REFACTORING](docs/REFACTORING.md).
+
 ## 개발 및 시험
 
 ```bash

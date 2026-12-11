@@ -37,6 +37,10 @@ The first eligible camera recovery is immediate. Subsequent attempts are separat
 
 FFmpeg frame progress is not scene-content analysis; repeated identical images with increasing frame counts are not detected. Browser watchdog excludes hidden pages and intentional pauses; rendered-frame counters are preferred with playback-time fallback. Browser reporting cannot reach the server during a total network outage.
 
+## Shared fault contract
+
+contracts/fault-codes.json is the authoritative catalog for severity and client-report eligibility. The server loads it at startup and the client build generates a local ES module. Fault behavior and journal format are unchanged.
+
 ## Storage and API
 
 - runtime/logs/faults.jsonl: JSON lines with UTC timestamp, code, severity, camera ID, state (OPEN/RESOLVED/EVENT), source, count.
