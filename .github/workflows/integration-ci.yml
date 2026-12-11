@@ -1,0 +1,35 @@
+name: Integration CI
+on:
+  push:
+    branches: [dev, main]
+    paths: ['apps/**', 'contracts/**', 'infrastructure/**', 'deployment/**', 'compose*.yaml', '.dockerignore', 'tests/integration/**', '.github/workflows/integration-ci.yml']
+  pull_request:
+    paths: ['apps/**', 'contracts/**', 'infrastructure/**', 'deployment/**', 'compose*.yaml', '.dockerignore', 'tests/integration/**', '.github/workflows/integration-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SNR_LOCAL_DEV: '1'
+      SNR_ENABLE_TEST_SOURCE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: docker compose config --quiet
+      - run: docker compose --profile test run --build --rm --no-deps test
+      - run: docker compose up -d --build --wait --wait-timeout 120
+      - run: python tests/integration/smoke.py
+      - run: docker compose down
+      - run: docker compose up -d --wait --wait-timeout 120
+      - run: python tests/integration/smoke.py --persistence-only
+      - name: Print logs on failure
+        if: failure()
+        run: docker compose logs --tail=150
+      - name: Remove ephemeral CI environment
+        if: always()
+        run: docker compose down -v --remove-orphans

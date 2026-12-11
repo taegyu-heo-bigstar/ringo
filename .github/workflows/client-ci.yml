@@ -1,0 +1,26 @@
+name: Client CI
+on:
+  push:
+    branches: [dev, main]
+    paths: ['apps/client/**', 'contracts/**', 'infrastructure/nginx/**', '.github/workflows/client-ci.yml']
+  pull_request:
+    paths: ['apps/client/**', 'contracts/**', 'infrastructure/nginx/**', '.github/workflows/client-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm install --prefix apps/client --omit=dev --no-audit --no-fund
+      - run: python apps/client/scripts/build.py
+      - run: find apps/client/src apps/client/dist/js -name '*.js' -print0 | xargs -0 -n1 node --check
+      - run: npm test --prefix apps/client
+      - run: docker build -f apps/client/Dockerfile -t snr-client:ci .

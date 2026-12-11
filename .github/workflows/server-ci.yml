@@ -1,0 +1,29 @@
+name: Server CI
+on:
+  push:
+    branches: [dev, main]
+    paths: ['apps/server/**', 'contracts/**', 'deployment/docker/**', 'scripts/export_openapi.py', '.github/workflows/server-ci.yml']
+  pull_request:
+    paths: ['apps/server/**', 'contracts/**', 'deployment/docker/**', 'scripts/export_openapi.py', '.github/workflows/server-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: apps/server/src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r apps/server/requirements-dev.txt
+      - run: python -m compileall -q apps/server/src deployment/docker
+      - run: python -m pytest apps/server -q
+      - run: python scripts/export_openapi.py --output build/openapi.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openapi
+          path: build/openapi.json
+      - run: docker build -f apps/server/Dockerfile --target runtime -t snr-server:ci .
