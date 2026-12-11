@@ -36,7 +36,7 @@ Only gateway has a published port: Host 127.0.0.1:8080. The dedicated bridge mus
 
 ## Startup and data
 
-Compose starts gateway, MediaMTX, then backend. Backend waits for the MediaMTX Control API, then initializes SQLite and runs Uvicorn on loopback with a single worker and no proxy headers. Healthcheck tests the gateway/API route and MediaMTX Control API. Readiness does not establish actual video output. Recreate the entire stack on gateway replacement. Backend capture subprocesses are not guaranteed to recover automatically from a MediaMTX crash.
+Compose starts gateway, MediaMTX, then backend. Backend waits for the MediaMTX Control API, then initializes SQLite and runs Uvicorn on loopback with a single worker and no proxy headers. Healthcheck tests the gateway/API route and MediaMTX Control API. Readiness does not establish actual video output. Recreate the entire stack on gateway replacement. The supervisor now attempts bounded camera recovery after observable faults; a complete MediaMTX crash or network namespace replacement is not automatically recoverable in all cases. Fault history is stored in the runtime volume. See [FAULTS](FAULTS.md).
 
 Named volume snr-runtime mounts /app/runtime and preserves DB and capture logs across down/up. Docker local logs are size-limited; per-camera FFmpeg log rotation is pending. No recording or additional application-layer AES is enabled.
 

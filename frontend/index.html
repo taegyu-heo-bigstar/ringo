@@ -18,6 +18,7 @@
 <button data-page="shinigami">Shinigami</button>
 <button data-page="death-note">Death Note</button>
 <button data-page="settings">Settings</button>
+<button data-page="diagnostics">Diagnostics</button>
 </nav>
 <main>
 <p id="notice" role="status" aria-live="polite"></p>
@@ -66,6 +67,14 @@
 <pre id="history-detail" hidden></pre>
 </section>
 <section id="settings" hidden><h2>Settings</h2><div class="fields"><label>Default Shinigami <select id="default-camera"></select></label><label>Preferred Protocol <select id="default-protocol"></select></label><label class="check"><input id="default-stats" type="checkbox"> Show statistics</label></div><button id="save-settings">Save</button><p class="muted">설정은 이 브라우저에만 저장됩니다. 네트워크 및 보안 설정은 Host에서 관리합니다.</p></section>
+<section id="diagnostics" hidden>
+<div class="heading"><h2>Diagnostics</h2><button id="refresh-diagnostics">Refresh</button></div>
+<p class="muted">Observed operational conditions and client-reported events. Unknown values are not proof of health.</p>
+<h3>System status</h3><pre id="diagnostic-status">Not checked</pre>
+<h3>Active faults</h3><p id="fault-summary"></p><pre id="fault-active"></pre>
+<h3>Recent fault events</h3>
+<div class="table-scroll"><table><thead><tr><th>Time</th><th>Severity</th><th>Code</th><th>Camera ID</th><th>State</th><th>Source</th><th>Count</th></tr></thead><tbody id="fault-history"></tbody></table></div>
+</section>
 </main>
 <footer>Local-first · No cloud video storage</footer>
 </body>

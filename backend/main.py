@@ -18,6 +18,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from .capture import CaptureManager
 from .database import Store, utcnow
 from .settings import Settings
+from .faults import FaultManager, CLIENT_CODES
+from .supervisor import Supervisor
 
 logger = logging.getLogger(__name__)
 DEFAULT_NAMES = ("ryuk", "rem", "shinigami-dai-o", "sidoh", "gelus", "midora")
@@ -57,6 +59,11 @@ class CloseInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: Literal["USER_STOP", "CAMERA_SWITCH", "PROTOCOL_SWITCH",
                     "PAGE_EXIT", "PLAYBACK_ERROR"] = "USER_STOP"
+
+class ClientFaultInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(min_length=1, max_length=64)
+    camera_id: int | None = Field(default=None, gt=0)
 
 def fail(status, message):
     raise HTTPException(status_code=status, detail=message)
@@ -110,6 +117,8 @@ def create_app(settings=None, capture=None):
     store = Store(settings.db_path)
     capture = capture or CaptureManager(settings.log_dir, settings.ffmpeg, settings.allow_test_source)
     control_lock = threading.RLock()
+    faults = FaultManager(settings.log_dir)
+    supervisor = Supervisor(store, capture, faults, control_lock, settings.db_path.parent)
     protocols = [settings.hls_protocol] + (["WebRTC"] if settings.webrtc else [])
 
     def camera(cid):
@@ -133,13 +142,16 @@ def create_app(settings=None, capture=None):
             fail(404, "Session not found")
         user, ip = request_identity(request, settings)
         if row["user_identity"] != user or (row["ip_address"] and row["ip_address"] != ip):
+            faults.event("SEC_SESSION_OWNER_MISMATCH")
             fail(403, "Session owner mismatch")
         return row
 
     def expire():
         cutoff = (datetime.now(timezone.utc) - timedelta(seconds=settings.timeout_seconds)
                   ).isoformat(timespec="microseconds")
-        store.expire(cutoff)
+        count = store.expire(cutoff)
+        if count:
+            faults.event("SES_HEARTBEAT_TIMEOUT", count=count)
 
     async def expiration_loop():
         while True:
@@ -147,47 +159,120 @@ def create_app(settings=None, capture=None):
             try:
                 await asyncio.to_thread(expire)
             except sqlite3.Error:
+                faults.event("SES_RECORD_FAILED")
                 logger.exception("Session expiration failed")
+
+    async def supervision_loop(stop):
+        while not stop.is_set():
+            try:
+                await asyncio.to_thread(supervisor.tick)
+            except (OSError, sqlite3.Error, RuntimeError):
+                faults.event("DEP_SUPERVISION_FAILED")
+                logger.exception("Supervision failed")
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=5)
+            except asyncio.TimeoutError:
+                pass
 
     @asynccontextmanager
     async def lifespan(app):
-        settings.validate()
-        store.initialize()
+        faults.open()
+        try:
+            settings.validate()
+        except ValueError:
+            faults.event("CFG_INVALID_VALUE")
+            faults.close()
+            raise
+        try:
+            store.initialize()
+        except sqlite3.Error:
+            faults.event("DB_OPERATION_FAILED")
+            faults.close()
+            raise
         store.finish_open("HOST_RESTART")
         for row in store.all("SELECT * FROM shinigami WHERE enabled=1"):
             await asyncio.to_thread(capture.start, row)
         task = asyncio.create_task(expiration_loop())
+        stop = asyncio.Event()
+        monitor = asyncio.create_task(supervision_loop(stop)) if isinstance(capture, CaptureManager) else None
         try:
             yield
         finally:
+            stop.set()
+            if monitor:
+                await monitor
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
             try:
                 await asyncio.to_thread(capture.stop_all)
             finally:
-                store.finish_open("HOST_SHUTDOWN")
+                try:
+                    store.finish_open("HOST_SHUTDOWN")
+                finally:
+                    faults.close()
 
     app = FastAPI(title="Shinigami no Ringo", version="0.0.1",
                   docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.store = store
+    app.state.faults = faults
+    app.state.supervisor = supervisor
 
     @app.middleware("http")
     async def security(request: Request, call_next):
         # Uvicorn must be started with --no-proxy-headers and bound to loopback.
         host = request.client.host if request.client else ""
         if host not in {"127.0.0.1", "::1", "testclient"}:
+            faults.event("SEC_ACCESS_DENIED")
             return JSONResponse({"detail": "Direct access denied"}, 403)
         if not settings.local_dev and request.headers.get("x-snr-user") != settings.owner_login:
+            faults.event("SEC_ACCESS_DENIED")
             return JSONResponse({"detail": "Access denied"}, 403)
         if not allowed_origin(request, settings):
+            faults.event("SEC_ORIGIN_DENIED")
             return JSONResponse({"detail": "Origin denied"}, 403)
         if request.method in {"POST", "PATCH", "PUT"} and not request.headers.get(
                 "content-type", "").split(";")[0].strip().lower() == "application/json":
+            faults.event("CFG_INVALID_VALUE")
             return JSONResponse({"detail": "JSON required"}, 415)
         response = await call_next(request)
+        if response.status_code in (409, 422) and request.url.path.startswith("/api/v1/shinigami"):
+            faults.event("CFG_CONFLICT" if response.status_code == 409 else "CFG_INVALID_VALUE")
         response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.exception_handler(sqlite3.Error)
+    async def database_error(request, exc):
+        code = getattr(exc, "sqlite_errorcode", 0) or 0
+        primary = code & 255
+        name = ("DB_CORRUPTED" if primary in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+                else "DB_LOCKED" if primary in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+                else "DB_OPERATION_FAILED")
+        faults.event(name)
+        logger.error("SQLite operation failed: %s", name)
+        return JSONResponse({"detail": "Database unavailable", "code": name}, 503,
+                            headers={"Cache-Control":"no-store"})
+
+    @app.get("/api/v1/system/status")
+    def system_status():
+        snapshot = supervisor.snapshot()
+        snapshot.update({"version":"0.0.1", "active_sessions": store.one(
+            "SELECT COUNT(*) AS n FROM death_note WHERE status='ACTIVE'")["n"],
+            "protocols": protocols, "faults": faults.snapshot(20)})
+        return snapshot
+
+    @app.get("/api/v1/system/faults")
+    def list_faults(limit: int = Query(100, ge=1, le=500)):
+        return faults.snapshot(limit)
+
+    @app.post("/api/v1/system/faults/client", status_code=202)
+    def client_fault(body: ClientFaultInput):
+        if body.code not in CLIENT_CODES:
+            fail(422, "Unsupported client fault code")
+        if body.camera_id is not None:
+            camera(body.camera_id)
+        faults.event(body.code, body.camera_id, source="client_report")
+        return {"accepted": True}
 
     @app.get("/internal/access", include_in_schema=False)
     def access(request: Request):
@@ -196,13 +281,16 @@ def create_app(settings=None, capture=None):
             path = urlsplit(uri).path
             match = re.fullmatch(r"/streams/(hls|webrtc)/live/camera-([1-9][0-9]*)(/.*)?", path)
             if not match:
+                faults.event("SEC_MEDIA_DENIED")
                 fail(403, "Invalid media path")
             kind, cid, suffix = match.groups()
             row = store.one("SELECT enabled FROM shinigami WHERE id=?", (int(cid),))
             if not row or not row["enabled"]:
+                faults.event("SEC_MEDIA_DENIED")
                 fail(403, "Camera disabled or unavailable")
             if kind == "webrtc" and (not settings.webrtc or not re.fullmatch(
                     r"/whep(?:/[A-Za-z0-9_-]+)?", suffix or "")):
+                faults.event("SEC_MEDIA_DENIED")
                 fail(403, "WebRTC endpoint unavailable")
         return Response(status_code=204)
 
@@ -282,6 +370,7 @@ def create_app(settings=None, capture=None):
                 fail(409, "Camera name or device already registered")
             row = camera(cid)
             if changed:
+                supervisor.reset(cid)
                 store.finish_open("CAMERA_CONFIG_CHANGED", camera_id=cid)
                 if row["enabled"]:
                     capture.start(row)
@@ -296,6 +385,7 @@ def create_app(settings=None, capture=None):
     @app.post("/api/v1/shinigami/{cid}/enable")
     def enable(cid: int):
         with control_lock:
+            supervisor.reset(cid)
             result = update_camera(cid, {"enabled": True})
             if result["status"] in {"ERROR", "OFFLINE"}:
                 capture.start(camera(cid))
@@ -352,9 +442,11 @@ def create_app(settings=None, capture=None):
     def close(sid: str, body: CloseInput, request: Request):
         find_session(sid, request)
         status = "ERROR" if body.reason == "PLAYBACK_ERROR" else "CLOSED"
-        store.execute("""UPDATE death_note SET status=?,ended_at=?,cause_of_death='Heart Attack',
+        changed = store.execute("""UPDATE death_note SET status=?,ended_at=?,cause_of_death='Heart Attack',
             termination_reason=? WHERE session_id=? AND status='ACTIVE'""",
             (status,utcnow(),body.reason,sid))
+        if changed and status == "ERROR":
+            faults.event("PLY_PLAYBACK_FAILED", find_session(sid, request)["shinigami_id"], source="session")
         return present_session(find_session(sid, request))
 
     @app.get("/api/v1/death-note")

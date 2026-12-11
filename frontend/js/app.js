@@ -91,6 +91,7 @@ async function showPage(page) {
     }
     if (page === "shinigami" || page === "monitor" || page === "settings") await refreshCameras();
     if (page === "death-note") { offset = 0; await refreshCameras(); await refreshHistory(); }
+    if (page === "diagnostics") await refreshDiagnostics();
 }
 async function openForm(c = null) {
     const devices = await api("/devices/cameras");
@@ -147,6 +148,43 @@ async function refreshHistory() {
     $("prev-history").disabled = offset === 0;
     $("next-history").disabled = rows.length < pageSize;
 }
+async function refreshDiagnostics() {
+    // The journal remains queryable even if the SQLite status endpoint fails.
+    const [status, journal] = await Promise.allSettled([api("/system/status"),api("/system/faults?limit=100")]);
+    const overview = $("diagnostic-status");
+    overview.textContent = status.status === "fulfilled"
+        ? JSON.stringify({...status.value,faults:undefined},null,2)
+        : "System status unavailable: " + status.reason.message;
+    const table = $("fault-history");
+    table.replaceChildren();
+    if (journal.status === "rejected") {
+        $("fault-summary").textContent = "Fault journal unavailable: " + journal.reason.message;
+        return;
+    }
+    const j=journal.value;
+    $("fault-summary").textContent = j.active.length + " active conditions · "
+        + (j.journal_available ? "Local journal available" : "Journal storage unavailable; memory only");
+    for (const event of j.recent) {
+        const tr=element("tr");
+        for (const value of [formatTime(event.at),event.severity,event.code,event.camera_id??"—",
+                             event.state,event.source,event.count]) tr.append(element("td",value));
+        table.append(tr);
+    }
+    if (!j.recent.length) {
+        const tr=element("tr"), td=element("td","No recorded events"); td.colSpan=7; tr.append(td); table.append(tr);
+    }
+    $("fault-active").textContent = j.active.map(e => e.code + (e.camera_id ? " · Camera "+e.camera_id : "")).join("\n") || "No active conditions observed";
+}
+$("refresh-diagnostics").onclick=run(refreshDiagnostics);
+let healthBusy=false;
+async function refreshHealth() {
+    if (healthBusy) return;
+    healthBusy=true;
+    try { await api("/health"); $("connection").textContent="Host available"; }
+    catch { $("connection").textContent="Host unavailable / access denied"; }
+    finally { healthBusy=false; }
+}
+setInterval(refreshHealth,10000);
 for (const btn of document.querySelectorAll("nav button")) btn.addEventListener("click",run(()=>showPage(btn.dataset.page)));
 $("refresh-monitor").onclick = run(refreshCameras);
 $("refresh-cameras").onclick = run(refreshCameras);
@@ -205,5 +243,5 @@ window.addEventListener("pagehide",()=>{ if (player.current) player.stop("PAGE_E
 setInterval(()=>{ if (!$("stats").hidden) $("stats").textContent=JSON.stringify(player.getStats(),null,2); },1000);
 $("stats").hidden = !prefs.stats;
 run(async ()=>{
-    await api("/health"); $("connection").textContent="Host available"; await refreshCameras();
+    await refreshHealth(); await refreshCameras();
 })().catch(()=>{});

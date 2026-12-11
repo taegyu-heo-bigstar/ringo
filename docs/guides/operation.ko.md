@@ -70,6 +70,8 @@ docker compose exec backend ls -l /app/runtime/logs
 
 컨테이너 로그는 Docker local 드라이버의 크기 기반 제한을 적용한다. FFmpeg 카메라별 파일 로그는 Named Volume에 별도로 저장되며 자동 30일 삭제는 아직 미구현이다. 개인정보를 포함할 수 있는 로그 및 DB 파일을 공개 저장소에 올리지 않는다.
 
+Diagnostics에서 관측 상태와 최근 장애 이력을 조회한다. 서버는 카메라 자동 재시작을 최대 3회 수행하며 소진 후 수동 Retry를 사용할 수 있다. 장애 저널: /app/runtime/logs/faults.jsonl (회전 저장). 코드, 임계값 및 한계는 [FAULTS](../FAULTS.md) 참조.
+
 ## 4. 업데이트 및 복구
 
 ```bash

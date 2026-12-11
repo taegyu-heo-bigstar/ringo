@@ -16,6 +16,7 @@ A lightweight, privacy-focused, self-hosted camera monitoring system for PC and 
 - Shinigami: register, configure, enable and disable cameras.
 - Death Note: SQLite-backed playback session estimates; cause of death: Heart Attack.
 - Shared responsive browser/PWA client for PC and mobile.
+- Diagnostics: operational faults, local journal and bounded camera recovery.
 - Docker Compose deployment, local assets, no cloud video storage.
 - Tailscale on the Host and remote clients; HTTPS via Serve.
 - WebRTC/WHEP is experimental and disabled; independent media encryption is designed, not implemented.
@@ -75,11 +76,11 @@ This runs backend tests using simulated capture devices; it does not validate br
 
 ## Design documents
 
-[SRS](docs/SRS.md) · [FDS](docs/FDS.md) · [SDS](docs/SDS.md) · [ERD](docs/ERD.md) · [UID](docs/UID.md) · [Encryption design](docs/CRYPTO.md)
+[SRS](docs/SRS.md) · [FDS](docs/FDS.md) · [SDS](docs/SDS.md) · [ERD](docs/ERD.md) · [UID](docs/UID.md) · [Encryption design](docs/CRYPTO.md) · [Fault management](docs/FAULTS.md)
 
 ## Limitations
 
-The default container profile uses LL-HLS with CPU H.264 encoding. WebRTC, external RTSP/UDP, GPU acceleration, camera capability discovery, reliable client IP/device mapping, complete diagnostics, independent encryption and production security validation remain pending. Session history is a client-reported playback estimate, not a complete access audit.
+The default container profile uses LL-HLS with CPU H.264 encoding. WebRTC, external RTSP/UDP, GPU acceleration, camera capability discovery, reliable client IP/device mapping, advanced network and hardware diagnostics, independent encryption and production security validation remain pending. Session history is a client-reported playback estimate, not a complete access audit.
 
 ## License
 

@@ -502,6 +502,10 @@ Compose 기본 실행: Dockerfile의 gateway/backend 대상 빌드, gateway → 
 | 인증서 오류 | 연결 실패 |
 | 시스템 재시작 | 설정 복원 및 세션 정리 |
 
+### 13.1 장애 감시 및 복구 (초기 구현)
+
+FaultManager, Supervisor와 FFmpeg progress reader를 추가한다. 5초 주기 상태 감시, 20초 영상 진행 정지 감지, 카메라당 자동 재시작 최대 3회, 30/60초 재시도 간격을 사용한다. MediaMTX Control API가 확인되지 않으면 재시작을 보류하며 비활성화된 카메라는 복구하지 않는다. 수동 Retry 또는 60초 연속 ONLINE 관측 후 예산 초기화. 브라우저의 전경 재생 진행 정지 또는 버퍼링 20초 초과 시 재생 종료. 활성 장애는 메모리, 이력은 독립적인 회전 JSONL로 보관한다. 데이터베이스 오류는 HTTP 503으로 구분하되 자동 파괴적 복구는 금지한다. 상세 코드와 API는 [FAULTS](FAULTS.md) 참조. 실제 장애 주입 시험 미수행.
+
 ## 14. 로깅 및 개인정보
 Compose에서는 FastAPI, MediaMTX, Nginx의 stdout/stderr를 Docker local 로그 드라이버로 수집한다. 카메라별 FFmpeg 로그 및 SQLite는 snr-runtime Named Volume의 /app/runtime에 저장한다. 네이티브 실행은 기존 로컬 로그 경로를 사용한다.
 Death Note 논리 세션은 SQLite에 별도 보관. 로그는 Host 내부 저장, 30일 보관 잠정 제안(FFmpeg 파일 로그 자동 정리는 아직 미구현, 컨테이너 로그는 크기 기반 회전). Git 제외: DB/WAL, runtime/, 실제 환경변수, 개인키, 실행 로그, 영상, 개인정보 포함 시험 결과. 예제 설정 및 마이그레이션은 Git 관리.
@@ -588,6 +592,8 @@ RTSP/TCP, RTSP/UDP, HLS, LL-HLS, WebRTC를 동일 영상 입력 및 인코딩 �
 | ADR-019 | Docker Compose 기본 배포, 네이티브 대체 경로 유지 |
 | ADR-020 | 공유 전용 네트워크 네임스페이스 및 Host Tailscale, 루프백 포트 게시 |
 
+| ADR-021 | 공통 장애 코드, 독립 로컬 저널 및 제한된 자동 복구 |
+
 ## 18. 미확정 사항
 
 Host OS, 카메라 식별, 최종 코덱·프로토콜·인코딩 설정, 미디어 서버 최종 선택, Docker 실환경 호환성 및 물리 장치 접근, 원본 IP 전달, 미디어 세션 매핑, Private CA 구현체, 로그 보관 기간. FastAPI/sqlite3, ID 기반 경로, Heartbeat 및 포트 수치는 잠정 설계값이다. MVP 및 Docker 구성 파일은 구현되었으나 실제 구동·통합 테스트는 아직 수행하지 않았다.
@@ -624,3 +630,4 @@ Host OS, 카메라 식별, 최종 코덱·프로토콜·인코딩 설정, 미디
 | 0.0.1 | 2026-12-10 | 초기 설계 및 주요 다이어그램 |
 | 0.0.1 | 2026-12-10 | 추가 암호화 확장 경계, ADR-018 및 Phase 7 추가 |
 | 0.0.1 | 2026-12-10 | Docker Compose 기본 배포 및 운영·보안 설계 갱신(ADR-019~020) |
+| 0.0.1 | 2026-12-11 | 공통 장애 관리 및 Diagnostics 초기 구현 설계 반영 |

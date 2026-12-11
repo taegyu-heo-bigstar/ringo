@@ -70,6 +70,8 @@ docker compose exec backend ls -l /app/runtime/logs
 
 Container logs use Docker's size-limited local logging driver. Per-camera FFmpeg file logs reside separately in the named volume; automatic 30-day retention has not been implemented. Never commit logs or databases containing personal information.
 
+Diagnostics exposes recent faults and observed resource values. The server attempts up to three camera restarts, with manual Retry available after exhaustion. Fault journal: /app/runtime/logs/faults.jsonl (rotated). See [FAULTS](../FAULTS.md) for codes, thresholds and limitations.
+
 ## 4. Updates and recovery
 
 ```bash

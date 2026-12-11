@@ -50,7 +50,8 @@ def list_devices(ffmpeg="ffmpeg", allow_test=False):
 def build_command(ffmpeg, camera, device):
     width, height, fps = camera["width"], camera["height"], camera["fps"]
     size = f"{width}x{height}"
-    args = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "warning"]
+    args = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "warning",
+            "-progress", "pipe:1", "-stats_period", "2", "-nostats"]
     if device["kind"] == "lavfi":
         args += ["-re", "-f", "lavfi", "-i", f"testsrc2=size={size}:rate={fps}"]
     elif device["kind"] == "v4l2":
@@ -81,6 +82,7 @@ class CaptureManager:
         self.processes = {}
         self.started = {}
         self.errors = {}
+        self.progress = {}
 
     def devices(self):
         return list_devices(self.ffmpeg, self.allow_test)
@@ -95,22 +97,44 @@ class CaptureManager:
             device = next((d for d in self.devices()
                            if d["identifier"] == camera["device_identifier"]), None)
             if device is None:
-                self.errors[cid] = "Camera device unavailable"
+                self.errors[cid] = "CAP_DEVICE_UNAVAILABLE"
                 return
             try:
                 self.log_dir.mkdir(parents=True, exist_ok=True)
                 with (self.log_dir / f"capture-{cid}.log").open("ab") as out:
                     self.processes[cid] = subprocess.Popen(
                         build_command(self.ffmpeg, camera, device),
-                        stdin=subprocess.DEVNULL, stdout=out, stderr=out, shell=False)
+                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=out,
+                        shell=False, text=True, errors="replace", bufsize=1)
                 self.started[cid] = time.monotonic()
+                progress = {"frame": 0, "last": self.started[cid]}
+                self.progress[cid] = progress
+                threading.Thread(target=self.read_progress, args=(self.processes[cid], progress),
+                                 daemon=True, name=f"capture-progress-{cid}").start()
             except (OSError, ValueError):
-                self.errors[cid] = "FFmpeg failed to start"
+                self.errors[cid] = "ENC_START_FAILED"
+
+    @staticmethod
+    def read_progress(process, progress):
+        # Drain stdout continuously; never take the manager lock from the reader.
+        try:
+            with process.stdout as stream:
+                for line in stream:
+                    if line.startswith("frame="):
+                        try:
+                            frame = int(line.split("=", 1)[1])
+                            if frame > progress["frame"]:
+                                progress.update(frame=frame, last=time.monotonic())
+                        except ValueError:
+                            continue
+        except (OSError, ValueError):
+            pass
 
     def stop(self, cid):
         with self.lock:
             p = self.processes.pop(cid, None)
             self.started.pop(cid, None)
+            self.progress.pop(cid, None)
             self.errors.pop(cid, None)
             if p is not None and p.poll() is None:
                 p.terminate()
@@ -133,22 +157,31 @@ class CaptureManager:
         except (OSError, ValueError, KeyError, TypeError):
             return None
 
-    def status(self, camera, paths=None):
+    def inspect(self, camera, paths):
         cid = camera["id"]
         with self.lock:
             if not camera["enabled"]:
-                return "DISABLED"
+                return "DISABLED", None
             if cid in self.errors:
-                return "ERROR"
+                return "ERROR", self.errors[cid]
             p = self.processes.get(cid)
             if p is None:
-                return "OFFLINE"
+                return "OFFLINE", "ENC_PROCESS_MISSING"
             if p.poll() is not None:
-                return "ERROR"
+                return "ERROR", "ENC_PROCESS_EXITED"
+            now = time.monotonic()
+            progress = self.progress.get(cid, {"frame":0,"last":self.started[cid]})
+            if now-progress["last"] >= 20:
+                return "ERROR", "ENC_PROCESS_STALLED"
             if paths is None:
-                paths = self.paths()
-            if paths is None:
-                return "UNKNOWN"
-            if paths.get(camera["stream_path"], {}).get("ready"):
-                return "ONLINE"
-            return "STARTING" if time.monotonic() - self.started[cid] < 15 else "ERROR"
+                return "UNKNOWN", None
+            if paths.get(camera["stream_path"], {}).get("ready") and progress["frame"] > 0:
+                return "ONLINE", None
+            if now-self.started[cid] < 15:
+                return "STARTING", None
+            return "ERROR", "STR_NOT_READY"
+
+    def status(self, camera, paths=None):
+        if paths is None:
+            paths = self.paths()
+        return self.inspect(camera, paths)[0]

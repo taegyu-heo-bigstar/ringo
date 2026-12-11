@@ -16,6 +16,7 @@ PC와 모바일에서 개인 카메라의 실시간 영상을 확인하는 개�
 - Shinigami: 카메라 등록, 설정, 활성화 및 비활성화.
 - Death Note: SQLite 기반 재생 세션 추정 기록. 사인은 Heart Attack.
 - PC와 모바일에서 동일한 반응형 웹/PWA 사용.
+- Diagnostics: 장애 코드·로컬 이력 및 제한된 카메라 자동 복구.
 - Docker Compose 기반 배포, 로컬 리소스, 클라우드 영상 저장 미사용.
 - Host 및 외부 단말의 Tailscale과 Serve 기반 HTTPS 접근.
 - WebRTC/WHEP는 실험적 구현이며 기본 비활성화. 독립 미디어 암호화는 설계 완료, 미구현.
@@ -75,11 +76,11 @@ docker compose --profile test run --build --rm --no-deps test
 
 ## 설계 문서
 
-[SRS](docs/SRS.md) · [FDS](docs/FDS.md) · [SDS](docs/SDS.md) · [ERD](docs/ERD.md) · [UID](docs/UID.md) · [암호화 설계서](docs/CRYPTO.md)
+[SRS](docs/SRS.md) · [FDS](docs/FDS.md) · [SDS](docs/SDS.md) · [ERD](docs/ERD.md) · [UID](docs/UID.md) · [암호화 설계서](docs/CRYPTO.md) · [장애 관리](docs/FAULTS.md)
 
 ## 제한 사항
 
-기본 컨테이너 프로파일은 CPU H.264 인코딩 및 LL-HLS를 사용한다. WebRTC, 외부 RTSP/UDP, GPU 가속, 카메라 지원 기능 탐색, 정확한 접속 IP/기기 매핑, 완전한 Diagnostics, 독립 암호화, 운영 보안 검증은 미완료다. 세션 이력은 클라이언트 보고 기반 재생 추정이며 완전한 접근 감사 로그가 아니다.
+기본 컨테이너 프로파일은 CPU H.264 인코딩 및 LL-HLS를 사용한다. WebRTC, 외부 RTSP/UDP, GPU 가속, 카메라 지원 기능 탐색, 정확한 접속 IP/기기 매핑, 고급 네트워크·장치 진단, 독립 암호화, 운영 보안 검증은 미완료다. 세션 이력은 클라이언트 보고 기반 재생 추정이며 완전한 접근 감사 로그가 아니다.
 
 ## 라이선스
 
