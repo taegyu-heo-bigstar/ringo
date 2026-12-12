@@ -46,6 +46,7 @@ def exchange(client,payload,purpose):
 def test_enrollment_media_replay_revocation(tmp_path,monkeypatch):
     cfg=Settings(db_path=tmp_path/"test.db",log_dir=tmp_path/"logs",local_dev=True,
                  crypto_mode="REQUIRED",crypto_experimental=True,hls_protocol="HLS",
+                 hls_cdn_secret="ab"*32,
                  key_store_path=tmp_path/"keys")
     keys=KeyStore(cfg.key_store_path)
     payload=keys.issue("http://127.0.0.1:8080")
@@ -63,7 +64,7 @@ def test_enrollment_media_replay_revocation(tmp_path,monkeypatch):
         assert res.status_code==201,res.text
         cid=res.json()["id"]
         endpoint=client.get(f"/api/v1/shinigami/{cid}/endpoints",headers=headers).json()[0]["url"]
-        monkeypatch.setattr("snr_server.api.crypto_routes.fetch_resource",lambda cid,name:b"#EXTM3U\n")
+        monkeypatch.setattr("snr_server.api.crypto_routes.fetch_resource",lambda cid,name,secret:b"#EXTM3U\n")
         request_id=new_id()
         aad=media_aad(token,endpoint,request_id)
         headers.update({"x-snr-media-request":request_id,
@@ -92,3 +93,42 @@ def test_shared_interop_vector():
     assert request_proof(derive(master,ctx,"media-request"),aad)==v["media_proof"]
     assert encrypt(derive(master,ctx,"media"),0,v["plaintext"].encode(),aad).hex()==v["envelope_hex"]
     assert decrypt(derive(master,ctx,"media"),bytes.fromhex(v["envelope_hex"]),aad)==v["plaintext"].encode()
+
+def test_required_internal_cdn_credential():
+    cfg=dict(local_dev=True,crypto_mode="REQUIRED",crypto_experimental=True,hls_protocol="HLS")
+    for secret in ("","invalid","a"*63,"g"*64):
+        with pytest.raises(ValueError):
+            Settings(**cfg,hls_cdn_secret=secret).validate()
+    Settings(**cfg,hls_cdn_secret="ab"*32).validate()
+    Settings(local_dev=True).validate()
+
+def test_fetch_resource_uses_internal_cdn_auth(monkeypatch):
+    from snr_server.infrastructure.crypto import media
+    import io
+    class Response(io.BytesIO):
+        status=200
+    class Opener:
+        def open(self, request, timeout):
+            assert request.full_url=="http://127.0.0.1:8888/live/camera-1/index.m3u8"
+            assert request.get_header("Authorization")=="Bearer "+"ab"*32
+            assert timeout==10
+            return Response(b"#EXTM3U\nvideo1_stream.m3u8\n")
+    monkeypatch.setattr(media.urllib.request,"build_opener",lambda *args:Opener())
+    assert media.fetch_resource(1,"index.m3u8","ab"*32).startswith(b"#EXTM3U")
+    with pytest.raises(UnsupportedMedia):
+        media.fetch_resource(1,"index.m3u8","")
+    for uri in (b"video1_stream.m3u8?session=123",b"//foreign.invalid/seg.mp4"):
+        with pytest.raises(UnsupportedMedia):
+            validate_playlist(b"#EXTM3U\n"+uri+b"\n")
+
+def test_internal_redirect_cannot_forward_cdn_credential():
+    from snr_server.infrastructure.crypto.media import LocalRedirect
+    import urllib.request
+    h=LocalRedirect("/live/camera-1/")
+    req=urllib.request.Request("http://127.0.0.1:8888/live/camera-1/index.m3u8",
+                               headers={"Authorization":"Bearer "+"ab"*32})
+    for url in ("http://foreign.invalid/live/camera-1/index.m3u8",
+                "http://127.0.0.1:8888/live/camera-2/index.m3u8",
+                "http://127.0.0.1:8888/live/camera-1/index.m3u8?session=123"):
+        with pytest.raises(UnsupportedMedia):
+            h.redirect_request(req,None,302,"",{},url)

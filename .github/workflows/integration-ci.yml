@@ -27,6 +27,11 @@ jobs:
       - run: docker compose down
       - run: docker compose up -d --wait --wait-timeout 120
       - run: python tests/integration/smoke.py --persistence-only
+      - name: Generate isolated internal HLS credential
+        run: |
+          secret=$(python -c 'import secrets; print(secrets.token_hex(32))')
+          echo "::add-mask::$secret"
+          echo "SNR_HLS_CDN_SECRET=$secret" >> "$GITHUB_ENV"
       - name: Start isolated experimental crypto profile
         env:
           SNR_CRYPTO_MODE: REQUIRED

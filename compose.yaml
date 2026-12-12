@@ -28,6 +28,7 @@ services:
         restart: true
     environment:
       MTX_HLSVARIANT: "${SNR_HLS_VARIANT:-lowLatency}"
+      MTX_HLSCDNSECRET: "${SNR_HLS_CDN_SECRET:-}"
     volumes:
       - ./infrastructure/mediamtx/mediamtx.yml:/mediamtx.yml:ro
     restart: unless-stopped
@@ -58,6 +59,7 @@ services:
       SNR_HLS_PROTOCOL: "${SNR_HLS_PROTOCOL:-LL-HLS}"
       SNR_CRYPTO_MODE: "${SNR_CRYPTO_MODE:-OFF}"
       SNR_CRYPTO_EXPERIMENTAL: "${SNR_CRYPTO_EXPERIMENTAL:-0}"
+      SNR_HLS_CDN_SECRET: "${SNR_HLS_CDN_SECRET:-}"
       SNR_KEY_STORE_PATH: "/app/keys/store"
       SNR_WEBRTC: "0"
       SNR_TRUST_FORWARDED_IP: "0"

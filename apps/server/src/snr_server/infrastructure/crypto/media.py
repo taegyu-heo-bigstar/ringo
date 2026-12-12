@@ -51,7 +51,11 @@ class LocalRedirect(urllib.request.HTTPRedirectHandler):
         validate_name(parsed.path[len(self.prefix):])
         return super().redirect_request(req,fp,code,msg,headers,newurl)
 
-def fetch_resource(cid,name):
+def fetch_resource(cid,name,cdn_secret):
+    # Only the configured loopback MediaMTX sees this credential. No client query
+    # or authentication header is forwarded. CDN mode avoids viewer-session URLs.
+    if not re.fullmatch(r"[0-9a-f]{64}",cdn_secret):
+        raise UnsupportedMedia("Internal HLS credential missing or invalid")
     validate_name(name)
     prefix=f"/live/camera-{cid}/"
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),
@@ -59,7 +63,9 @@ def fetch_resource(cid,name):
     if not SLOTS.acquire(blocking=False):
         raise OSError("Media capacity reached")
     try:
-        with opener.open(ORIGIN+prefix+name,timeout=10) as response:
+        request=urllib.request.Request(ORIGIN+prefix+name,
+            headers={"Authorization":"Bearer "+cdn_secret})
+        with opener.open(request,timeout=10) as response:
             if response.status!=200:
                 raise OSError("Upstream media unavailable")
             data=response.read(MAX_BYTES+1)

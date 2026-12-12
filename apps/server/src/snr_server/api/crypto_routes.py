@@ -73,10 +73,11 @@ def crypto_router(crypto,cameras):
                     path,request.headers.get("x-snr-media-request",""),
                     request.headers.get("x-snr-media-proof",""))
         try:
-            data=fetch_resource(cid,name)
+            data=fetch_resource(cid,name,crypto.settings.hls_cdn_secret)
         except UnsupportedMedia:
             crypto.deny("CRY_MEDIA_UNSUPPORTED","Unsupported upstream media profile",503)
         except (OSError,ValueError):
+            crypto.faults.event("STR_NOT_READY",camera_id=cid)
             fail(503,"Media unavailable")
         # Recheck state after the upstream fetch; bytes already in flight cannot be recalled.
         if not cameras.camera(cid)["enabled"]:

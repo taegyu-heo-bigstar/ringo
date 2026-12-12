@@ -92,12 +92,14 @@ def api_test():
         plain=f"/streams/hls/live/camera-{cid}/index.m3u8"
         assert http(plain,headers=headers)[0]==403
         assert http(endpoint,headers=headers)[0]==403
+        statuses={}
         def get(path):
             rid=new_id()
             aad=media_aad(token,path,rid)
             h={**headers,"X-SNR-Media-Request":rid,"X-SNR-Media-Proof":request_proof(request_key,aad)}
             code,encrypted=http(path,headers=h)
             if code!=200:
+                statuses[code]=statuses.get(code,0)+1
                 return None
             assert not encrypted.startswith(b"#EXTM3U")
             clear=decrypt(media_key,encrypted,aad)
@@ -107,7 +109,11 @@ def api_test():
             url=urlsplit(urljoin(BASE+path,ref))
             assert url.netloc==urlsplit(BASE).netloc and url.path.startswith(PREFIX)
             return url.path
-        manifest=wait(lambda:get(endpoint))
+        try:
+            manifest=wait(lambda:get(endpoint))
+        except AssertionError:
+            print("Encrypted manifest HTTP status counts:", statuses)
+            raise
         assert manifest.startswith(b"#EXTM3U")
         path=endpoint
         for line in manifest.decode().splitlines():
@@ -122,6 +128,11 @@ def api_test():
                     return get(path_for(path,line))
             return None
         assert len(wait(segment))>0
+        import re
+        media_playlist=wait(lambda:get(path))
+        init=re.search(rb'#EXT-X-MAP:URI="([^"]+)"',media_playlist)
+        assert init, "fMP4 initialization segment missing"
+        assert len(wait(lambda:get(path_for(path,init.group(1).decode("ascii")))))>0
         change("revoke",device["device"])
         assert http("/api/v1/shinigami",headers=headers)[0]==403
         print("Authenticated encrypted manifest/segment, replay, plaintext blocking and revocation passed")

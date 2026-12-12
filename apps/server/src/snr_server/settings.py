@@ -1,5 +1,6 @@
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import re
 from pathlib import Path
 
 @dataclass(frozen=True)
@@ -16,6 +17,7 @@ class Settings:
     webrtc: bool = False
     crypto_mode: str = "OFF"
     crypto_experimental: bool = False
+    hls_cdn_secret: str = field(default="", repr=False)
     key_store_path: Path = Path("runtime/keys")
     heartbeat_seconds: int = 15
     timeout_seconds: int = 45
@@ -36,6 +38,7 @@ class Settings:
             webrtc=flag("SNR_WEBRTC"),
             crypto_mode=os.getenv("SNR_CRYPTO_MODE","OFF"),
             crypto_experimental=flag("SNR_CRYPTO_EXPERIMENTAL"),
+            hls_cdn_secret=os.getenv("SNR_HLS_CDN_SECRET",""),
             key_store_path=Path(os.getenv("SNR_KEY_STORE_PATH","runtime/keys")),
         )
 
@@ -45,6 +48,8 @@ class Settings:
             raise ValueError("Invalid crypto mode")
         if self.crypto_mode=="REQUIRED" and (not self.crypto_experimental or self.hls_protocol!="HLS" or self.webrtc):
             raise ValueError("REQUIRED needs explicit experimental opt-in, HLS and WebRTC disabled")
+        if self.crypto_mode=="REQUIRED" and not re.fullmatch(r"[0-9a-f]{64}",self.hls_cdn_secret):
+            raise ValueError("REQUIRED needs a locally generated 32-byte HLS CDN credential (hex)")
         if self.hls_protocol not in {"HLS", "LL-HLS"}:
             raise ValueError("SNR_HLS_PROTOCOL must be HLS or LL-HLS")
         if not self.local_dev:
