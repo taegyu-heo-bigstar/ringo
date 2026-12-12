@@ -15,7 +15,10 @@ SNR_CRYPTO_MODE=REQUIRED
 SNR_CRYPTO_EXPERIMENTAL=1
 SNR_HLS_PROTOCOL=HLS
 SNR_HLS_VARIANT=fmp4
+SNR_HLS_CDN_SECRET=<64 lowercase hex characters>
 ```
+
+Generate a fresh value locally using `openssl rand -hex 32` or Python `secrets.token_hex(32)` and enter it in .env. Do not use the placeholder literally. This internal MediaMTX CDN credential is separate from device PSKs; never commit .env or print it. Use `docker compose config --quiet`. Docker administrators can inspect environment variables. Existing REQUIRED deployments need this setting; OFF does not.
 
 ```bash
 docker compose down

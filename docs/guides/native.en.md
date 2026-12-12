@@ -36,8 +36,8 @@ Prerequisites: Python 3.11+, Node.js/npm (asset preparation only), FFmpeg with l
 Run from the repository root.
 
 ```bash
-git clone -b dev https://github.com/taegyu-heo-bigstar/shinigami-no-ringo.git
-cd shinigami-no-ringo
+git clone -b dev https://github.com/taegyu-heo-bigstar/ringo.git
+cd ringo
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r apps/server/requirements-dev.txt

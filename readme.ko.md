@@ -35,7 +35,7 @@ PC와 모바일에서 개인 카메라의 실시간 영상을 확인하는 개�
 
 ```bash
 git clone -b dev https://github.com/taegyu-heo-bigstar/ringo.git
-cd shinigami-no-ringo
+cd ringo
 cp .env.example .env
 ```
 
@@ -102,3 +102,5 @@ docker compose --profile test run --build --rm --no-deps test
 ## Tailscale 권장 버전
 
 v1.106 이상 최신 안정 버전을 권장한다. 애플리케이션 자체의 최소 지원 버전 제한, 버전 조회 및 경고 기능은 두지 않는다. 실제 PQC 키 교환 여부는 별도 검증이 필요하다.
+
+[Stabilization / 안정화](docs/IMPROVEMENT-PLAN.md) · [Known issues](docs/KNOWN-ISSUES.md)

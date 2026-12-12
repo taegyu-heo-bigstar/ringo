@@ -35,3 +35,7 @@ Docker is the preferred Host deployment; clients use a browser/PWA. Native execu
 - Infrastructure and deployment are separate from application source; root Compose commands are unchanged.
 
 Experimental QR-based application encryption (OFF by default): [한국어](docs/guides/crypto.ko.md) / [English](docs/guides/crypto.en.md).
+
+## Stabilization / 안정화
+
+[Improvement plan](docs/IMPROVEMENT-PLAN.md) · [Traceability](docs/TRACEABILITY.md) · [Test plan](docs/TEST-PLAN.md) · [Test report](docs/TEST-REPORT.md) · [Known issues](docs/KNOWN-ISSUES.md) · [Changelog](docs/CHANGELOG.md)

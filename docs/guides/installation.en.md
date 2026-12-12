@@ -32,8 +32,8 @@ Ensure the daemon is running. Grant Docker access only to trusted Host administr
 ## 2. Source and environment
 
 ```bash
-git clone -b dev https://github.com/taegyu-heo-bigstar/shinigami-no-ringo.git
-cd shinigami-no-ringo
+git clone -b dev https://github.com/taegyu-heo-bigstar/ringo.git
+cd ringo
 cp .env.example .env
 ```
 

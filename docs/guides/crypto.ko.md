@@ -15,7 +15,10 @@ SNR_CRYPTO_MODE=REQUIRED
 SNR_CRYPTO_EXPERIMENTAL=1
 SNR_HLS_PROTOCOL=HLS
 SNR_HLS_VARIANT=fmp4
+SNR_HLS_CDN_SECRET=<64 lowercase hex characters>
 ```
+
+신뢰하는 로컬 터미널에서 `openssl rand -hex 32` 또는 Python의 `secrets.token_hex(32)`로 새 값을 생성해 .env에 직접 입력한다. 예시 문자열을 그대로 사용하지 않는다. 이 값은 MediaMTX의 내부 CDN 인증용이며 기기 PSK와 별개다. .env를 Git에 추가하거나 로그에 출력하지 않는다. `docker compose config --quiet`만 사용한다. Docker 관리자에게는 환경변수가 보일 수 있다. 기존 REQUIRED 배포에는 이 설정이 필요하며 OFF 배포에는 필요하지 않다.
 
 ```bash
 docker compose down

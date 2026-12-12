@@ -34,8 +34,8 @@ Linux에서는 Docker daemon이 실행 중이어야 하며 Docker 접근 권한�
 ## 2. 소스 및 환경변수
 
 ```bash
-git clone -b dev https://github.com/taegyu-heo-bigstar/shinigami-no-ringo.git
-cd shinigami-no-ringo
+git clone -b dev https://github.com/taegyu-heo-bigstar/ringo.git
+cd ringo
 cp .env.example .env
 ```
 

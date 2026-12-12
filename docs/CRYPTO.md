@@ -177,3 +177,7 @@ See [local and remote experimental usage (KO)](guides/crypto.ko.md) / [EN](guide
 ## Tailscale version recommendation
 
 Recommend v1.106 or later stable release as deployment guidance only. No application version probe, warning or minimum version gate. Actual negotiated PQC is not independently verified.
+
+## Internal HLS CDN compatibility (2026-12-13)
+
+MediaMTX 1.22.1 supports CDN bearer authentication. REQUIRED needs a locally generated 32-byte random hex credential (`SNR_HLS_CDN_SECRET`); Compose passes it only to MediaMTX and backend. This avoids session-specific upstream playlist URLs while keeping public query-free authenticated paths, fixed loopback origin, strict resource validation and no plaintext fallback. No client-supplied Authorization or query is forwarded. Do not expose internal listeners or print the credential; Docker administrators remain trusted. Native REQUIRED must configure the same value in MediaMTX and backend; native OFF is unchanged. This is a candidate fix for the prior 503; CI/runtime acceptance must establish correctness. See [known issues](KNOWN-ISSUES.md).

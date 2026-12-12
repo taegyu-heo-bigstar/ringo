@@ -1,0 +1,6 @@
+# Streaming benchmark protocol (not yet executed)
+Use one synthetic timestamp overlay source or consented camera, common H.264 encoding/resolution/FPS/bitrate/GOP; confirm each output is using the same encoded source. Compare HLS, LL-HLS, WebRTC and RTSP/RTP TCP and UDP with separate native RTSP receiver. Current default Compose disables WebRTC and UDP; use isolated, loopback/private test configurations only, never change production exposure. Unsupported paths are NOT RUN, not zero.
+For each LAN, Tailnet direct, DERP and controlled impairment condition: record actual connection type, hardware, OS, versions, client, encoder config, duration; 3+ repeated trials after warm-up, same duration, randomized order. Measure source-to-render via common visible clock (record clock error), request-to-first decoded frame, rendered FPS/drops, CPU/RAM per service and client, bandwidth, reconnect time, stalls. Keep startup separate from steady state; report median/p95 and sample count. No comparing different encoding profiles as equivalent. Retain sanitized CSV evidence and state deviations. No protocol selected until measurements.
+| Protocol | Network | Trials | Latency p50/p95 | Startup | FPS/drops | CPU/RAM | Bandwidth | Recovery | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| All candidates | pending | — | — | — | — | — | — | — | NOT RUN |

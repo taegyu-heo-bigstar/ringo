@@ -19,7 +19,7 @@ Docker Compose를 기본 배포 경로로 사용한다. 본 문서는 Windows �
 - Death Note: SQLite 기반 영상 재생 세션 이력. 사인은 Heart Attack.
 - 로컬 PWA 리소스, Tailscale 접근, 클라우드 영상 저장 미사용.
 - WebRTC/WHEP 어댑터는 실험적 구현이며 기본적으로 비활성화되어 있다.
-- 선택적인 독립 애플리케이션 계층 암호화는 설계되었으나 아직 구현되지 않았다.
+- 독립 암호화는 Docker/Linux 실험 프로파일에 구현되어 있다. 본 네이티브 가이드는 기본 OFF 모드만 다룬다.
 
 ## 아키텍처
 
@@ -36,8 +36,8 @@ Docker Compose를 기본 배포 경로로 사용한다. 본 문서는 Windows �
 리포지토리 루트에서 실행한다.
 
 ```bash
-git clone -b dev https://github.com/taegyu-heo-bigstar/shinigami-no-ringo.git
-cd shinigami-no-ringo
+git clone -b dev https://github.com/taegyu-heo-bigstar/ringo.git
+cd ringo
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r apps/server/requirements-dev.txt

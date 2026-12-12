@@ -35,7 +35,7 @@ Prerequisites: Git, Docker Engine 28+ or current Docker Desktop with Linux conta
 
 ```bash
 git clone -b dev https://github.com/taegyu-heo-bigstar/ringo.git
-cd shinigami-no-ringo
+cd ringo
 cp .env.example .env
 ```
 
@@ -102,3 +102,5 @@ The default container profile uses LL-HLS with CPU H.264 encoding. WebRTC, exter
 ## Recommended Tailscale version
 
 Recommend the latest stable version at or above v1.106. The application does not enforce a minimum version, query installed versions, or show version warnings. Negotiated PQC is not independently verified.
+
+[Stabilization / 안정화](docs/IMPROVEMENT-PLAN.md) · [Known issues](docs/KNOWN-ISSUES.md)

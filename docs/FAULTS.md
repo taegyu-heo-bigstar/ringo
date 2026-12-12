@@ -58,3 +58,7 @@ Run docker compose --profile test run --build --rm --no-deps test. Added tests f
 ## Experimental crypto faults (2026-12-11)
 
 Shared catalog adds CRY_KEY_STORE_UNAVAILABLE, CRY_INTEGRITY_FAILURE, CRY_REPLAY_DETECTED, CRY_NONCE_EXHAUSTED, CRY_DOWNGRADE_REJECTED, CRY_ENCRYPTION_FAILED, CRY_DECRYPTION_FAILED, CRY_MEDIA_UNSUPPORTED, ENR_REQUEST_EXPIRED, ENR_PROOF_FAILED, ENR_REQUEST_REPLAYED, SEC_DEVICE_AUTH_FAILED and SEC_DEVICE_REVOKED. Some codes are reserved for future specific detection; current server denies failed proof, replay, revoked keys, missing session, unavailable key store and unsupported media. Client decryption/integrity reports are labeled client_report. No automatic downgrade or security bypass. PQC status remains UNKNOWN; version support does not prove handshake state.
+
+## Encrypted media availability
+
+Unsupported upstream playlist/resource remains CRY_MEDIA_UNSUPPORTED. Upstream I/O/availability failures on encrypted requests record the existing STR_NOT_READY event with camera ID (rate-limited), without logging secrets or URL queries. A 503 alone is not proof of an authentication or cryptographic failure.
