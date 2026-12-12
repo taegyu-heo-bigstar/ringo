@@ -154,22 +154,27 @@ def browser_test():
             stage="local key issuance"
             device=issue()
             stage="browser registration"
-            page.evaluate("(v)=>{document.getElementById('enroll-payload').value=v;}",json.dumps(device))
+            # Use locator operations, not wait_for_function string evaluation under strict CSP.
+            # Never enable unsafe-eval or expose Playwright call logs containing the payload.
+            page.locator("#enroll-payload").fill(json.dumps(device))
             page.locator("#enroll-submit").click()
-            page.wait_for_function("document.getElementById('enrollment-status').textContent.includes('Proof verified')",timeout=15000)
+            page.locator("#enrollment-status").filter(has_text="Proof verified").wait_for(
+                state="visible",timeout=15000)
             stage="local approval"
             change("approve",device["device"])
             stage="browser authentication"
             page.locator("#device-auth").click()
             page.wait_for_selector("#monitor",state="visible",timeout=15000)
             stage="browser playback"
-            page.wait_for_function("document.getElementById('camera-select').options.length>1 || Number(document.getElementById('camera-select').value)>0",timeout=15000)
+            page.locator("#camera-select option:not([value='']):not([value='0'])").first.wait_for(
+                state="attached",timeout=15000)
             values=page.locator("#camera-select option").evaluate_all("xs=>xs.map(x=>x.value).filter(x=>Number(x)>0)")
             assert values
             page.select_option("#camera-select",values[0])
             page.select_option("#protocol-select","HLS")
             page.locator("#play").click()
-            page.wait_for_function("""()=>{const v=document.getElementById('video');return v.videoWidth>0&&v.currentTime>0&&document.getElementById('play-status').textContent==='Live'}""",timeout=40000)
+            page.locator("#play-status").filter(has_text="Live").wait_for(state="visible",timeout=40000)
+            wait(lambda:page.locator("#video").evaluate("(v)=>v.videoWidth>0&&v.currentTime>0"),seconds=40)
             assert any(x.startswith(PREFIX) and x.endswith(".m3u8") for x in paths)
             assert any(x.startswith(PREFIX) and not x.endswith(".m3u8") for x in paths)
             assert not any(x.startswith("/streams/hls/") for x in paths)
