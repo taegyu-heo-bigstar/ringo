@@ -1,0 +1,25 @@
+flowchart TB
+    PC[PC Browser/PWA]
+    Mobile[Mobile Browser/PWA]
+    PC <-->|Tailnet| TS[Tailscale]
+    Mobile <-->|Tailnet| TS
+    subgraph Host[Host PC]
+        Serve[Tailscale Serve :443]
+        Proxy[Nginx]
+        UI[Static PWA]
+        API[FastAPI / Control Plane]
+        DB[(SQLite)]
+        Media[MediaMTX / Media Plane]
+        Capture[FFmpeg]
+        Cam[Camera devices]
+        Serve <--> Proxy
+        Proxy --> UI
+        Proxy <--> API
+        Proxy <--> Media
+        API <--> DB
+        API -. process control .-> Capture
+        API -. Control API .-> Media
+        Cam --> Capture --> Media
+    end
+    TS <--> Serve
+    TS <-->|WebRTC media / approved RTSP test| Media

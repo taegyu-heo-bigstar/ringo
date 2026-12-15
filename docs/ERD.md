@@ -7,48 +7,9 @@
 
 ## 1. ER Diagram
 
-```mermaid
-erDiagram
-    SHINIGAMI ||--o{ DEATH_NOTE : observed
+![1. ER Diagram](diagrams/images/ERD/01.png)
 
-    SHINIGAMI {
-        integer id PK
-        string name UK
-        string device_identifier
-        string device_path
-        string stream_path UK
-        string description
-        integer width
-        integer height
-        integer fps
-        string codec
-        integer bitrate_kbps
-        integer gop_size
-        boolean enabled
-        datetime created_at
-        datetime updated_at
-    }
-
-    DEATH_NOTE {
-        integer id PK
-        integer shinigami_id FK
-        string session_id UK
-        string ip_address
-        string device_name
-        string user_identity
-        string protocol
-        string transport
-        datetime started_at
-        datetime last_seen_at
-        datetime ended_at
-        integer bytes_sent
-        string status
-        string cause_of_death
-        string device_id
-        string encryption_profile
-        string termination_reason
-    }
-```
+[Mermaid source](diagrams/sources/ERD/01.mmd)
 
 ## 2. shinigami
 

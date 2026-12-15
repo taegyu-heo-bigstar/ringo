@@ -195,23 +195,9 @@ Retry, Back, Home을 지원한다. 인증서 오류 및 웹 자체 로드 불가
 
 ## 13. 화면 전환
 
-```mermaid
-flowchart TD
-    APP[Shinigami no Ringo]
-    APP --> MON[Monitor]
-    APP --> SHI[Shinigami]
-    APP --> DN[Death Note]
-    APP --> SET[Settings]
-    APP --> DIA[Diagnostics]
-    SHI --> REG[Summon a Shinigami]
-    REG --> SHI
-    SHI --> DETAIL[Shinigami Details]
-    SHI --> MON
-    DETAIL --> MON
-    DETAIL --> DN
-    DN --> RECORD[Death Note Details]
-    RECORD --> DETAIL
-```
+![13. 화면 전환](diagrams/images/UID/01.png)
+
+[Mermaid source](diagrams/sources/UID/01.mmd)
 
 ## 14. 데이터 연동
 

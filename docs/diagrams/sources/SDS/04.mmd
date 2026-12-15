@@ -1,0 +1,28 @@
+sequenceDiagram
+    actor User
+    participant UI as PWA
+    participant API as FastAPI
+    participant DB as SQLite
+    participant Media as MediaMTX
+    User->>UI: Select Shinigami
+    UI->>API: GET /shinigami/id/endpoints
+    API->>DB: Read camera configuration
+    DB-->>API: Camera information
+    API-->>UI: Playback endpoints
+    UI->>Media: Connect
+    Media-->>UI: Video
+    UI->>UI: First frame rendered
+    UI->>API: POST /sessions
+    API->>DB: INSERT ACTIVE
+    DB-->>API: Record created
+    API-->>UI: Session ID
+    loop Every 15 seconds
+        UI->>API: Heartbeat
+        API->>DB: UPDATE last_seen_at
+    end
+    User->>UI: Stop playback
+    UI->>Media: Disconnect
+    UI->>API: Close session
+    API->>DB: UPDATE ended_at, status
+    Note over DB: Cause of Death = Heart Attack
+    API-->>UI: Session closed

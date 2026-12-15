@@ -53,33 +53,9 @@
 
 단일 Host에서 실행되는 모듈러 모놀리식 관리 애플리케이션과 독립 미디어 프로그램의 구성이다. 자체 백엔드는 초기 단일 Python 프로세스로 실행한다. FFmpeg, MediaMTX, Nginx, Tailscale은 외부 프로그램으로 사용한다. 마이크로서비스, 분산 DB, 메시지 브로커는 도입하지 않는다.
 
-```mermaid
-flowchart TB
-    PC[PC Browser/PWA]
-    Mobile[Mobile Browser/PWA]
-    PC <-->|Tailnet| TS[Tailscale]
-    Mobile <-->|Tailnet| TS
-    subgraph Host[Host PC]
-        Serve[Tailscale Serve :443]
-        Proxy[Nginx]
-        UI[Static PWA]
-        API[FastAPI / Control Plane]
-        DB[(SQLite)]
-        Media[MediaMTX / Media Plane]
-        Capture[FFmpeg]
-        Cam[Camera devices]
-        Serve <--> Proxy
-        Proxy --> UI
-        Proxy <--> API
-        Proxy <--> Media
-        API <--> DB
-        API -. process control .-> Capture
-        API -. Control API .-> Media
-        Cam --> Capture --> Media
-    end
-    TS <--> Serve
-    TS <-->|WebRTC media / approved RTSP test| Media
-```
+![3. 시스템 아키텍처](diagrams/images/SDS/01.png)
+
+[Mermaid source](diagrams/sources/SDS/01.mmd)
 
 영상 경로: Camera → FFmpeg → MediaMTX → Client Player → Display. 영상 데이터는 FastAPI 및 SQLite를 경유하지 않는다.
 제어 경로: Client → Tailscale → Serve → Nginx → FastAPI → Service → Repository → SQLite.
@@ -130,65 +106,9 @@ create_session(), update_heartbeat(), close_session(), expire_sessions(), list_r
 ### 4.5 IdentityResolver
 resolve(request). 사용자 식별은 신뢰된 Tailscale Serve Identity Header, IP는 검증된 원본 주소 전달 경로, 장치 이름은 확인된 장치 정보를 이용한다. 확인 불가 값은 NULL. 브라우저가 제출한 IP나 사용자 이름을 신뢰하지 않는다.
 
-```mermaid
-classDiagram
-    class ShinigamiRouter
-    class DeathNoteRouter
-    class SessionRouter
-    class ShinigamiService {
-        +summon(request)
-        +update(id, request)
-        +enable(id)
-        +disable(id)
-        +get_status(id)
-    }
-    class CaptureManager {
-        +start(id)
-        +stop(id)
-        +restart(id)
-        +get_status(id)
-    }
-    class CaptureAdapter {
-        <<interface>>
-        +start(config)
-        +stop()
-        +get_status()
-    }
-    class FFmpegAdapter
-    class MediaServerAdapter {
-        <<interface>>
-        +get_health()
-        +configure_stream(config)
-        +get_stream_status(path)
-        +get_endpoints(path)
-    }
-    class MediaMTXAdapter
-    class DeathNoteService {
-        +create_session()
-        +update_heartbeat()
-        +close_session()
-        +expire_sessions()
-        +list_records()
-    }
-    class IdentityResolver
-    class ShinigamiRepository
-    class DeathNoteRepository
-    class SQLite
-    ShinigamiRouter --> ShinigamiService
-    DeathNoteRouter --> DeathNoteService
-    SessionRouter --> DeathNoteService
-    ShinigamiService --> ShinigamiRepository
-    ShinigamiService --> CaptureManager
-    ShinigamiService --> MediaServerAdapter
-    CaptureManager --> CaptureAdapter
-    CaptureAdapter <|.. FFmpegAdapter
-    MediaServerAdapter <|.. MediaMTXAdapter
-    DeathNoteService --> IdentityResolver
-    DeathNoteService --> ShinigamiRepository
-    DeathNoteService --> DeathNoteRepository
-    ShinigamiRepository --> SQLite
-    DeathNoteRepository --> SQLite
-```
+![4.5 IdentityResolver](diagrams/images/SDS/02.png)
+
+[Mermaid source](diagrams/sources/SDS/02.mmd)
 
 ## 5. 영상 처리 설계
 
@@ -240,19 +160,9 @@ OFFLINE → STARTING → ONLINE → STOPPING → OFFLINE. enabled는 영속 설�
 
 ### 7.2 세션 상태
 
-```mermaid
-stateDiagram-v2
-    [*] --> ACTIVE: First frame rendered
-    ACTIVE --> ACTIVE: Heartbeat
-    ACTIVE --> CLOSED: User stopped
-    ACTIVE --> TIMEOUT: Heartbeat expired
-    ACTIVE --> ERROR: Playback failure
-    ACTIVE --> UNKNOWN: Unconfirmed termination
-    CLOSED --> [*]
-    TIMEOUT --> [*]
-    ERROR --> [*]
-    UNKNOWN --> [*]
-```
+![7.2 세션 상태](diagrams/images/SDS/03.png)
+
+[Mermaid source](diagrams/sources/SDS/03.mmd)
 
 ACTIVE는 최근 재생 확인, CLOSED는 정상 종료, TIMEOUT은 응답 만료, ERROR는 오류 종료, UNKNOWN은 종료 상태 미확인. 종료된 세션을 다시 ACTIVE로 변경하지 않는다.
 초기 PWA는 첫 영상 출력 후 논리 세션을 생성한다. 실제 재생되지 않은 연결 실패는 운영 로그로 기록한다.
@@ -268,36 +178,9 @@ ACTIVE는 최근 재생 확인, CLOSED는 정상 종료, TIMEOUT은 응답 만�
 
 MediaMTX 내부 세션 ID와 논리 세션 ID는 별개다. Heartbeat는 재생 상태 추정으로 모든 미디어 접근의 감사 증거가 아니다. Nginx/MediaMTX 로그 별도 보관. RTSP 시험은 MediaMTX 로그, Hook, Control API로 확인한다. 두 종류 기록의 매핑이 검증되기 전 중복 집계하지 않는다.
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant UI as PWA
-    participant API as FastAPI
-    participant DB as SQLite
-    participant Media as MediaMTX
-    User->>UI: Select Shinigami
-    UI->>API: GET /shinigami/id/endpoints
-    API->>DB: Read camera configuration
-    DB-->>API: Camera information
-    API-->>UI: Playback endpoints
-    UI->>Media: Connect
-    Media-->>UI: Video
-    UI->>UI: First frame rendered
-    UI->>API: POST /sessions
-    API->>DB: INSERT ACTIVE
-    DB-->>API: Record created
-    API-->>UI: Session ID
-    loop Every 15 seconds
-        UI->>API: Heartbeat
-        API->>DB: UPDATE last_seen_at
-    end
-    User->>UI: Stop playback
-    UI->>Media: Disconnect
-    UI->>API: Close session
-    API->>DB: UPDATE ended_at, status
-    Note over DB: Cause of Death = Heart Attack
-    API-->>UI: Session closed
-```
+![7.2 세션 상태](diagrams/images/SDS/04.png)
+
+[Mermaid source](diagrams/sources/SDS/04.mmd)
 
 ## 8. REST API 설계
 

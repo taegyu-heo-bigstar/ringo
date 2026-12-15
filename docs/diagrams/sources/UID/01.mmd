@@ -1,0 +1,15 @@
+flowchart TD
+    APP[Shinigami no Ringo]
+    APP --> MON[Monitor]
+    APP --> SHI[Shinigami]
+    APP --> DN[Death Note]
+    APP --> SET[Settings]
+    APP --> DIA[Diagnostics]
+    SHI --> REG[Summon a Shinigami]
+    REG --> SHI
+    SHI --> DETAIL[Shinigami Details]
+    SHI --> MON
+    DETAIL --> MON
+    DETAIL --> DN
+    DN --> RECORD[Death Note Details]
+    RECORD --> DETAIL

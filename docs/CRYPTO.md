@@ -13,19 +13,9 @@ Additional encryption is not a quantitative doubling of security. It can protect
 
 ## 2. Logical layers and insertion points
 
-```mermaid
-flowchart TD
-    C[Camera] --> E[Capture and Encoder]
-    E --> M[Media server]
-    M --> X[Optional protocol-specific encryption boundary]
-    X --> T[TLS or DTLS-SRTP]
-    T --> W[Tailscale / WireGuard]
-    W --> R[Client transport]
-    R --> D[Optional protocol-specific decryption]
-    D --> P[Player decode and display]
-    K[Independent key management] -.-> X
-    K -.-> D
-```
+![2. Logical layers and insertion points](diagrams/images/CRYPTO/01.png)
+
+[Mermaid source](diagrams/sources/CRYPTO/01.mmd)
 
 This diagram is logical, not a generic packet processing implementation. For each protocol, the encryption and decryption boundaries must be defined independently. A generic ciphertext stream cannot be assumed compatible with H.264, MediaMTX, RTP, HLS packaging or browser decoding. If an encrypted-media forwarding server is needed, choose or modify an implementation before enabling that profile.
 
@@ -51,32 +41,9 @@ This diagram is logical, not a generic packet processing implementation. For eac
 | EncryptionPolicy | select OFF or REQUIRED plus explicit protocol profile; reject unsupported configuration |
 | SecureFrame / MediaUnit | abstract authenticated media metadata and ciphertext; concrete wire representation is protocol-specific |
 
-```mermaid
-classDiagram
-    class CryptoProvider {
-        <<interface>>
-        +encrypt(data, context)
-        +decrypt(data, context)
-    }
-    class AESGCMProvider
-    class EncryptionAdapter
-    class DecryptionAdapter
-    class KeyManager
-    class NonceManager
-    class EncryptionPolicy
-    class ProtocolMediaIntegration
-    class PlayerAdapter
-    CryptoProvider <|.. AESGCMProvider
-    EncryptionAdapter --> CryptoProvider
-    DecryptionAdapter --> CryptoProvider
-    EncryptionAdapter --> KeyManager
-    DecryptionAdapter --> KeyManager
-    EncryptionAdapter --> NonceManager
-    EncryptionAdapter --> EncryptionPolicy
-    DecryptionAdapter --> EncryptionPolicy
-    ProtocolMediaIntegration --> EncryptionAdapter
-    PlayerAdapter --> DecryptionAdapter
-```
+![3. Module contracts](diagrams/images/CRYPTO/02.png)
+
+[Mermaid source](diagrams/sources/CRYPTO/02.mmd)
 
 These are design-level interfaces, not a finalized wire format or a requirement to implement every class as a separate process.
 

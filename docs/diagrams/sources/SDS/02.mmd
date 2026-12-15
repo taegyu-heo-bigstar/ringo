@@ -1,0 +1,57 @@
+classDiagram
+    class ShinigamiRouter
+    class DeathNoteRouter
+    class SessionRouter
+    class ShinigamiService {
+        +summon(request)
+        +update(id, request)
+        +enable(id)
+        +disable(id)
+        +get_status(id)
+    }
+    class CaptureManager {
+        +start(id)
+        +stop(id)
+        +restart(id)
+        +get_status(id)
+    }
+    class CaptureAdapter {
+        <<interface>>
+        +start(config)
+        +stop()
+        +get_status()
+    }
+    class FFmpegAdapter
+    class MediaServerAdapter {
+        <<interface>>
+        +get_health()
+        +configure_stream(config)
+        +get_stream_status(path)
+        +get_endpoints(path)
+    }
+    class MediaMTXAdapter
+    class DeathNoteService {
+        +create_session()
+        +update_heartbeat()
+        +close_session()
+        +expire_sessions()
+        +list_records()
+    }
+    class IdentityResolver
+    class ShinigamiRepository
+    class DeathNoteRepository
+    class SQLite
+    ShinigamiRouter --> ShinigamiService
+    DeathNoteRouter --> DeathNoteService
+    SessionRouter --> DeathNoteService
+    ShinigamiService --> ShinigamiRepository
+    ShinigamiService --> CaptureManager
+    ShinigamiService --> MediaServerAdapter
+    CaptureManager --> CaptureAdapter
+    CaptureAdapter <|.. FFmpegAdapter
+    MediaServerAdapter <|.. MediaMTXAdapter
+    DeathNoteService --> IdentityResolver
+    DeathNoteService --> ShinigamiRepository
+    DeathNoteService --> DeathNoteRepository
+    ShinigamiRepository --> SQLite
+    DeathNoteRepository --> SQLite

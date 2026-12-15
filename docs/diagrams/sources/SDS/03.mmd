@@ -1,0 +1,11 @@
+stateDiagram-v2
+    [*] --> ACTIVE: First frame rendered
+    ACTIVE --> ACTIVE: Heartbeat
+    ACTIVE --> CLOSED: User stopped
+    ACTIVE --> TIMEOUT: Heartbeat expired
+    ACTIVE --> ERROR: Playback failure
+    ACTIVE --> UNKNOWN: Unconfirmed termination
+    CLOSED --> [*]
+    TIMEOUT --> [*]
+    ERROR --> [*]
+    UNKNOWN --> [*]

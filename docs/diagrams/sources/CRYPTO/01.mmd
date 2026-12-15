@@ -1,0 +1,11 @@
+flowchart TD
+    C[Camera] --> E[Capture and Encoder]
+    E --> M[Media server]
+    M --> X[Optional protocol-specific encryption boundary]
+    X --> T[TLS or DTLS-SRTP]
+    T --> W[Tailscale / WireGuard]
+    W --> R[Client transport]
+    R --> D[Optional protocol-specific decryption]
+    D --> P[Player decode and display]
+    K[Independent key management] -.-> X
+    K -.-> D

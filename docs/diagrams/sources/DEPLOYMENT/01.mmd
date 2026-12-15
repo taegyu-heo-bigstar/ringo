@@ -1,0 +1,14 @@
+flowchart LR
+    C[PC / mobile browser] <-->|Tailnet + HTTPS| T[Tailscale Serve on Host]
+    T -->|127.0.0.1:8080| G
+    subgraph NS[Compose shared network namespace]
+        G[Nginx gateway :8080]
+        B[FastAPI :8000 / FFmpeg]
+        M[MediaMTX :8554 / :8888 / :9997]
+        G <-->|localhost| B
+        G <-->|localhost HLS| M
+        B -->|RTSP TCP localhost| M
+        B -->|Control API localhost| M
+    end
+    D[Explicit V4L2 device] --> B
+    B --> V[(Named volume snr-runtime)]

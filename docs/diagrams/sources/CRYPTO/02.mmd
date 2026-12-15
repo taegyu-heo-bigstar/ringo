@@ -1,0 +1,24 @@
+classDiagram
+    class CryptoProvider {
+        <<interface>>
+        +encrypt(data, context)
+        +decrypt(data, context)
+    }
+    class AESGCMProvider
+    class EncryptionAdapter
+    class DecryptionAdapter
+    class KeyManager
+    class NonceManager
+    class EncryptionPolicy
+    class ProtocolMediaIntegration
+    class PlayerAdapter
+    CryptoProvider <|.. AESGCMProvider
+    EncryptionAdapter --> CryptoProvider
+    DecryptionAdapter --> CryptoProvider
+    EncryptionAdapter --> KeyManager
+    DecryptionAdapter --> KeyManager
+    EncryptionAdapter --> NonceManager
+    EncryptionAdapter --> EncryptionPolicy
+    DecryptionAdapter --> EncryptionPolicy
+    ProtocolMediaIntegration --> EncryptionAdapter
+    PlayerAdapter --> DecryptionAdapter
