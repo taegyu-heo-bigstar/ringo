@@ -1,0 +1,23 @@
+name: Watari managed config
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev, main]
+permissions:
+  contents: read
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s tests -p test_watari_config.py -v
+      - run: |
+          export RINGO_RTSP_USER=ci_reader
+          export RINGO_RTSP_PASSWORD="$(openssl rand -hex 32)"
+          export RINGO_MANAGED_MTX_CONFIG="$RUNNER_TEMP/mediamtx.yml"
+          python scripts/make-watari-mediamtx-config.py "$RINGO_MANAGED_MTX_CONFIG"
+          docker compose -f compose.yaml -f compose.watari.yaml config --quiet

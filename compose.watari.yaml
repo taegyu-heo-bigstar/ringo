@@ -1,0 +1,22 @@
+# Opt-in, Linux Docker only. Never publish RTSP to the host or public network.
+# The gateway owns the shared network namespace used by MediaMTX/backend.
+services:
+  gateway:
+    labels:
+      watari.managed: "true"
+      watari.service_id: ${RINGO_ID:-ringo-01}
+      watari.service_type: ringo
+    restart: "no"
+    networks:
+      snr: {}
+      watari-media:
+        aliases: ["${RINGO_ID:-ringo-01}"]
+  mediamtx:
+    restart: "no"
+    volumes:
+      - ${RINGO_MANAGED_MTX_CONFIG:?generate managed config first}:/mediamtx.yml:ro
+  backend:
+    restart: "no"
+networks:
+  watari-media:
+    external: true
