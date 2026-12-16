@@ -2,9 +2,9 @@ name: Server CI
 on:
   push:
     branches: [dev, main]
-    paths: ['apps/server/**', 'contracts/**', 'deployment/docker/**', 'scripts/export_openapi.py', '.github/workflows/server-ci.yml']
+    paths: ['VERSION', 'scripts/sync-version.py', 'scripts/version_build.py', 'scripts/build-version.py', 'apps/server/**', 'contracts/**', 'deployment/docker/**', 'scripts/export_openapi.py', '.github/workflows/server-ci.yml']
   pull_request:
-    paths: ['apps/server/**', 'contracts/**', 'deployment/docker/**', 'scripts/export_openapi.py', '.github/workflows/server-ci.yml']
+    paths: ['VERSION', 'scripts/sync-version.py', 'scripts/version_build.py', 'scripts/build-version.py', 'apps/server/**', 'contracts/**', 'deployment/docker/**', 'scripts/export_openapi.py', '.github/workflows/server-ci.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,6 +15,7 @@ jobs:
       PYTHONPATH: apps/server/src
     steps:
       - uses: actions/checkout@v4
+      - run: python3 scripts/sync-version.py
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -26,4 +27,7 @@ jobs:
         with:
           name: openapi
           path: build/openapi.json
-      - run: docker build -f apps/server/Dockerfile --target runtime -t snr-server:ci .
+      - run: docker build --build-arg VCS_REVISION="$GITHUB_SHA" --build-arg VCS_DIRTY=false -f apps/server/Dockerfile --target runtime -t snr-server:ci .
+      - run: docker run --rm --entrypoint python snr-server:ci -c 'from snr_server.version import metadata; import json; print(json.dumps(metadata("backend")))' > /tmp/version.json
+      - run: docker image inspect snr-server:ci --format '{{json .Config.Labels}}' > /tmp/version-labels.json
+      - run: python scripts/check-image-version.py /tmp/version.json /tmp/version-labels.json

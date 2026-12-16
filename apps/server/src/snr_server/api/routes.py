@@ -1,3 +1,4 @@
+from ..version import VERSION, metadata
 from fastapi import APIRouter, Query, Request, Response
 from urllib.parse import urlsplit
 import re
@@ -31,7 +32,7 @@ def system_router(store, capture, settings, supervisor, faults, protocols, camer
     @router.get("/api/v1/system/status")
     def system_status():
         snapshot = supervisor.snapshot()
-        snapshot.update({"version":"0.0.1", "active_sessions": store.one(
+        snapshot.update({"version":VERSION, "active_sessions": store.one(
             "SELECT COUNT(*) AS n FROM death_note WHERE status='ACTIVE'")["n"],
             "protocols": protocols, "faults": faults.snapshot(20)})
         return snapshot
@@ -78,7 +79,11 @@ def system_router(store, capture, settings, supervisor, faults, protocols, camer
     @router.get("/api/v1/health")
     def health():
         store.one("SELECT 1")
-        return {"status": "ok", "version": "0.0.1"}
+        return {"status": "ok", "version": VERSION}
+
+    @router.get("/api/v1/version")
+    def version():
+        return metadata("backend")
 
     @router.get("/api/v1/devices/cameras")
     def devices():

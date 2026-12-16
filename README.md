@@ -39,3 +39,5 @@ Experimental QR-based application encryption (OFF by default): [한국어](docs/
 ## Stabilization / 안정화
 
 [Improvement plan](docs/IMPROVEMENT-PLAN.md) · [Traceability](docs/TRACEABILITY.md) · [Test plan](docs/TEST-PLAN.md) · [Test report](docs/TEST-REPORT.md) · [Known issues](docs/KNOWN-ISSUES.md) · [Changelog](docs/CHANGELOG.md)
+
+See [version management](docs/VERSIONING.md).

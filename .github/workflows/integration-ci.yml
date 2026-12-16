@@ -2,9 +2,9 @@ name: Integration CI
 on:
   push:
     branches: [dev, main]
-    paths: ['apps/**', 'contracts/**', 'infrastructure/**', 'deployment/**', 'compose*.yaml', '.dockerignore', 'tests/integration/**', '.github/workflows/integration-ci.yml']
+    paths: ['VERSION', 'scripts/sync-version.py', 'scripts/version_build.py', 'scripts/build-version.py', 'apps/**', 'contracts/**', 'infrastructure/**', 'deployment/**', 'compose*.yaml', '.dockerignore', 'tests/integration/**', '.github/workflows/integration-ci.yml']
   pull_request:
-    paths: ['apps/**', 'contracts/**', 'infrastructure/**', 'deployment/**', 'compose*.yaml', '.dockerignore', 'tests/integration/**', '.github/workflows/integration-ci.yml']
+    paths: ['VERSION', 'scripts/sync-version.py', 'scripts/version_build.py', 'scripts/build-version.py', 'apps/**', 'contracts/**', 'infrastructure/**', 'deployment/**', 'compose*.yaml', '.dockerignore', 'tests/integration/**', '.github/workflows/integration-ci.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +17,7 @@ jobs:
       SNR_ENABLE_TEST_SOURCE: '1'
     steps:
       - uses: actions/checkout@v4
+      - run: python3 scripts/sync-version.py
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

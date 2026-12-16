@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "project": "ringo",
+  "image_component": null,
+  "component": "gateway",
+  "version": "0.0.1",
+  "revision": null,
+  "dirty": null,
+  "contracts": {
+    "ringo.http": "1",
+    "ringo.rtsp": "1"
+  }
+}

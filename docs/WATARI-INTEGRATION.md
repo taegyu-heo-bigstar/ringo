@@ -17,3 +17,5 @@ docker compose -f compose.yaml -f compose.watari.yaml up -d --build
 MediaMTX config contains a SHA-256 password hash, not the plaintext; protect the file nonetheless. See https://mediamtx.org/docs/features/authentication and https://mediamtx.org/docs/features/configuration. Never expose this bridge to untrusted containers; use TLS/VPN across hosts.
 
 Register only the gateway's exact Docker ID as the logical Ringo instance. The gateway is the shared network-namespace owner; stopping it is not the same as stopping the entire Compose project or all processes. MediaMTX/backend have no Watari management labels because they are coupled to the gateway. Full Ringo group lifecycle and group quarantine are not implemented; use operator Compose controls when required. Watari security termination is container-scoped only. The managed override sets restart policies to no. Multiple Ringo instances require distinct Compose project names, aliases, HTTP ports and camera devices. Actual camera→Misa streaming and runtime verification remain untested.
+
+Version contract and inspection: [VERSIONING.md](VERSIONING.md).

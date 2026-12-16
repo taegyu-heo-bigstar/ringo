@@ -1,4 +1,5 @@
 """Composition root: dependency construction and application lifecycle."""
+from .version import VERSION
 import asyncio
 import logging
 import sqlite3
@@ -100,7 +101,7 @@ def create_app(settings=None, capture=None):
                 finally:
                     faults.close()
 
-    app = FastAPI(title="Shinigami no Ringo", version="0.0.1",
+    app = FastAPI(title="Shinigami no Ringo", version=VERSION,
                   docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.store = store
     app.state.faults = faults

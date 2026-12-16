@@ -4,10 +4,21 @@ import {formatTime} from "./death-note.js";
 export function createDiagnostics() {
 async function refreshDiagnostics() {
     // The journal remains queryable even if the SQLite status endpoint fails.
-    const [status, journal] = await Promise.allSettled([api("/system/status"),api("/system/faults?limit=100")]);
+    const [status, journal, serverVersion, gatewayVersion] = await Promise.allSettled([
+        api("/system/status"),api("/system/faults?limit=100"),api("/version"),
+        fetch("/version.json", {cache:"no-store", credentials:"same-origin"}).then(r => {
+            if (!r.ok) throw new Error("gateway version unavailable");
+            return r.json();
+        })]);
     const overview = $("diagnostic-status");
     overview.textContent = status.status === "fulfilled"
-        ? JSON.stringify({...status.value,faults:undefined},null,2)
+        ? JSON.stringify({...status.value,faults:undefined,
+            backend_build:serverVersion.status==="fulfilled"?serverVersion.value:null,
+            gateway_build:gatewayVersion.status==="fulfilled"?gatewayVersion.value:null,
+            version_drift:serverVersion.status==="fulfilled"&&gatewayVersion.status==="fulfilled"
+                ? (serverVersion.value.version!==gatewayVersion.value.version ||
+                  (serverVersion.value.revision && gatewayVersion.value.revision
+                    ? serverVersion.value.revision!==gatewayVersion.value.revision : null)) : null},null,2)
         : "System status unavailable: " + status.reason.message;
     const table = $("fault-history");
     table.replaceChildren();

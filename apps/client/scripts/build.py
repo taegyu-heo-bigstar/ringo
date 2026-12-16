@@ -5,6 +5,7 @@ import struct
 import zlib
 import json
 import argparse
+import sys
 
 CLIENT = Path(__file__).resolve().parents[1]
 ROOT = CLIENT.parents[1]
@@ -60,6 +61,10 @@ def main():
     (FRONT / "icons").mkdir(exist_ok=True)
     for size in (192, 512):
         (FRONT / "icons" / f"icon-{size}.png").write_bytes(icon(size))
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from version_build import make
+    version = (ROOT / "VERSION").read_text().strip()
+    (FRONT / "version.json").write_text(json.dumps(make("gateway", version, built=False))+"\n")
     if args.prepare_runtime:
         (ROOT / "runtime" / "logs").mkdir(parents=True, exist_ok=True)
     print("Local frontend assets prepared.")
