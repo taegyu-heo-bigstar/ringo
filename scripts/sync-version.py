@@ -1,13 +1,13 @@
 """Synchronize generated version declarations. Default is a non-writing check."""
 import argparse
 import re
+import json
 from pathlib import Path
+
+from version_build import PROJECT, ROLES, IMAGES, make
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = 'apps/server/src/snr_server'
-PROJECT = 'ringo'
-ROLES = {'gateway': {'ringo.http': '1', 'ringo.rtsp': '1'}, 'backend': {'ringo.http': '1', 'ringo.rtsp': '1'}}
-IMAGES = {'gateway': 'ringo-gateway', 'backend': 'ringo-backend'}
 
 def main():
     parser = argparse.ArgumentParser()
@@ -38,9 +38,8 @@ def main():
             raise SystemExit("Missing Docker version default: " + file)
         generated[file] = new
     fixture_path = "contracts/version-fixture.json"
-    import json
-    fixture = json.loads((ROOT / fixture_path).read_text())
-    fixture["version"] = version
+    # Build the example from the same role declarations used in the image.
+    fixture = make("gateway", version, built=False)
     generated[fixture_path] = json.dumps(fixture, indent=2) + "\n"
     mismatches = []
     for name, want in generated.items():

@@ -10,6 +10,8 @@ PC와 모바일에서 개인 카메라의 실시간 영상을 확인하는 개�
 
 **Version: 0.0.1 · Development preview · Docker Compose**
 
+[PC USB 카메라에서 모바일까지 · 기밀성과 단일 PC 연동](docs/SINGLE-HOST.ko.md)
+
 ## Documentation / 문서
 
 | Language | Project | Installation | Operation |

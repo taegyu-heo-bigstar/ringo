@@ -64,7 +64,13 @@ def main():
     sys.path.insert(0, str(ROOT / "scripts"))
     from version_build import make
     version = (ROOT / "VERSION").read_text().strip()
-    (FRONT / "version.json").write_text(json.dumps(make("gateway", version, built=False))+"\n")
+    info = make("gateway", version, built=False)
+    index = FRONT / "index.html"
+    template = index.read_text(encoding="utf-8")
+    if template.count("{{PRODUCT_VERSION}}") != 1:
+        raise SystemExit("Expected one gateway version placeholder")
+    index.write_text(template.replace("{{PRODUCT_VERSION}}", info["version"]), encoding="utf-8")
+    (FRONT / "version.json").write_text(json.dumps(info)+"\n")
     if args.prepare_runtime:
         (ROOT / "runtime" / "logs").mkdir(parents=True, exist_ok=True)
     print("Local frontend assets prepared.")

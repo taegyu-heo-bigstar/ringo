@@ -6,6 +6,24 @@ import {api,ApiError} from "../src/api/http-client.js";
 import {formatTime,duration} from "../src/views/death-note.js";
 import {HlsPlayer} from "../src/players/hls-player.js";
 import {WebRTCPlayer} from "../src/players/webrtc-player.js";
+import {versionDrift} from "../src/views/diagnostics.js";
+
+test("gateway header and build metadata follow VERSION", async () => {
+    const read = path => readFile(new URL(path, import.meta.url), "utf8");
+    const version = (await read("../../../VERSION")).trim();
+    assert.equal(JSON.parse(await read("../dist/version.json")).version, version);
+    assert.ok((await read("../dist/index.html")).includes("Private camera monitoring · "+version+"</small>"));
+});
+
+test("diagnostics only confirm matching clean revisions", () => {
+    const build = {version:"1.0.0", revision:"a".repeat(40), dirty:false};
+    assert.equal(versionDrift(build, build), false);
+    assert.equal(versionDrift(build, {...build, version:"1.0.1"}), true);
+    assert.equal(versionDrift(build, {...build, revision:"b".repeat(40)}), true);
+    for (const other of [undefined, {...build, revision:null}, {...build, dirty:true}, {...build, dirty:null}]) {
+        assert.equal(versionDrift(build, other), null);
+    }
+});
 
 test("generated fault definitions match the shared contract",async ()=>{
     const contract=JSON.parse(await readFile(new URL("../../../contracts/fault-codes.json",import.meta.url),"utf8"));

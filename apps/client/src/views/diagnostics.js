@@ -1,6 +1,15 @@
 import {$,say,run,options,element,button,displayObject} from "./dom.js";
 import {api} from "../api/http-client.js";
 import {formatTime} from "./death-note.js";
+export function versionDrift(backend, gateway) {
+    if (!backend?.version || !gateway?.version) return null;
+    if (backend.version !== gateway.version) return true;
+    if (!backend.revision || !gateway.revision) return null;
+    if (backend.revision !== gateway.revision) return true;
+    // Equal commits do not identify builds with local edits or unknown provenance.
+    return backend.dirty === false && gateway.dirty === false ? false : null;
+}
+
 export function createDiagnostics() {
 async function refreshDiagnostics() {
     // The journal remains queryable even if the SQLite status endpoint fails.
@@ -15,10 +24,7 @@ async function refreshDiagnostics() {
         ? JSON.stringify({...status.value,faults:undefined,
             backend_build:serverVersion.status==="fulfilled"?serverVersion.value:null,
             gateway_build:gatewayVersion.status==="fulfilled"?gatewayVersion.value:null,
-            version_drift:serverVersion.status==="fulfilled"&&gatewayVersion.status==="fulfilled"
-                ? (serverVersion.value.version!==gatewayVersion.value.version ||
-                  (serverVersion.value.revision && gatewayVersion.value.revision
-                    ? serverVersion.value.revision!==gatewayVersion.value.revision : null)) : null},null,2)
+            version_drift:versionDrift(serverVersion.value, gatewayVersion.value)},null,2)
         : "System status unavailable: " + status.reason.message;
     const table = $("fault-history");
     table.replaceChildren();
