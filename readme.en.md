@@ -77,7 +77,7 @@ Linux rootful Docker can map an explicit V4L2 device using compose.camera.yaml. 
 | deployment/docker/ | Container entrypoint |
 | tests/integration/ | Synthetic video HTTP integration checks |
 
-Build separately: `docker compose build backend`, `docker compose build gateway`. Neither image builds the other application's source. Integrated Compose commands remain unchanged. See [REFACTORING](docs/REFACTORING.md).
+Build separately: `docker compose build backend`, `docker compose build gateway`. Neither image builds the other application's source. Integrated Compose commands remain unchanged. See [DEPLOYMENT](docs/DEPLOYMENT.md).
 
 ## Development and verification
 
@@ -103,4 +103,4 @@ The default container profile uses LL-HLS with CPU H.264 encoding. WebRTC, exter
 
 Recommend the latest stable version at or above v1.106. The application does not enforce a minimum version, query installed versions, or show version warnings. Negotiated PQC is not independently verified.
 
-[Stabilization / 안정화](docs/IMPROVEMENT-PLAN.md) · [Known issues](docs/KNOWN-ISSUES.md)
+[Stabilization / 안정화](docs/TEST-PLAN.md) · [Known issues](docs/KNOWN-ISSUES.md)

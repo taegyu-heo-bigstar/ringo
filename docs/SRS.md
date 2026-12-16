@@ -153,7 +153,7 @@ Host OS, 장치 식별 방식, 최종 인코딩 및 운영 프로토콜, 미디�
 
 ## 독립 암호화 실험 구현 (2026-12-11)
 
-SR-CRY의 초기 구현은 기기별 32-byte PSK의 물리 QR 전달, 로컬 승인, HKDF/HMAC 기반 상호 소유 증명, 일반 HLS 리소스의 AES-256-GCM 인증 암호화 및 REQUIRED 시 평문 미디어 차단이다. OFF 기본값을 유지한다. 실험 프로파일 외 기능 및 실기기 검증은 [CRYPTO-PLAN](CRYPTO-PLAN.md)과 [CRYPTO](CRYPTO.md)의 구현 상태를 따른다. 장기 PSK 유출 이후 순방향 비밀성, 저장 시 암호화, 독립적으로 신뢰하는 Client 배포는 별도 요구사항이다.
+SR-CRY의 초기 구현은 기기별 32-byte PSK의 물리 QR 전달, 로컬 승인, HKDF/HMAC 기반 상호 소유 증명, 일반 HLS 리소스의 AES-256-GCM 인증 암호화 및 REQUIRED 시 평문 미디어 차단이다. OFF 기본값을 유지한다. 실험 프로파일 외 기능 및 실기기 검증은 [TEST-REPORT](TEST-REPORT.md)과 [CRYPTO](CRYPTO.md)의 구현 상태를 따른다. 장기 PSK 유출 이후 순방향 비밀성, 저장 시 암호화, 독립적으로 신뢰하는 Client 배포는 별도 요구사항이다.
 
 ## 단일 PC에서 모바일까지의 검증 요구사항
 

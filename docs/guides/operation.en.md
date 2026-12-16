@@ -118,7 +118,7 @@ Docker execution and the above acceptance tests have not yet been performed.
 
 ## Independent development checks
 
-Server and client live under apps/server and apps/client. Client build/test: `npm install --prefix apps/client`, `python apps/client/scripts/build.py`, `npm test --prefix apps/client`. OpenAPI is exported offline by server CI, not exposed over HTTP. Run `python tests/integration/smoke.py` only against an isolated local synthetic test stack, not production data or cameras. See [REFACTORING](../REFACTORING.md).
+Server and client live under apps/server and apps/client. Client build/test: `npm install --prefix apps/client`, `python apps/client/scripts/build.py`, `npm test --prefix apps/client`. OpenAPI is exported offline by server CI, not exposed over HTTP. Run `python tests/integration/smoke.py` only against an isolated local synthetic test stack, not production data or cameras. See [DEPLOYMENT](../DEPLOYMENT.md).
 
 ## Experimental application encryption
 

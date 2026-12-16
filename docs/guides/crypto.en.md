@@ -67,4 +67,4 @@ The separate snr-keys volume contains /app/keys/store with POSIX 0700/0600 permi
 
 Returning to OFF requires stack recreation. A previously enrolled browser refuses implicit downgrade until the key is explicitly forgotten; revoke the device on the Host. Native Windows is not supported by the experimental POSIX key store. Use Linux or Linux containers.
 
-[Crypto profile](../CRYPTO.md) · [Implementation plan](../CRYPTO-PLAN.md)
+[Crypto profile](../CRYPTO.md) · [Test report](../TEST-REPORT.md)

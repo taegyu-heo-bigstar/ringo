@@ -23,7 +23,7 @@ Docker is the preferred Host deployment; clients use a browser/PWA. Native execu
 
 ## Design specifications / 설계 문서
 
-[문서 목차](docs/README.md) · [클래스](docs/CLASS.md) · [시퀀스](docs/SEQUENCE.md) · [SRS](docs/SRS.md) · [FDS](docs/FDS.md) · [SDS](docs/SDS.md) · [ERD](docs/ERD.md) · [UID](docs/UID.md) · [CRYPTO](docs/CRYPTO.md) · [FAULTS](docs/FAULTS.md) · [REFACTORING](docs/REFACTORING.md)
+[문서 목차](docs/README.md) · [클래스](docs/CLASS.md) · [시퀀스](docs/SEQUENCE.md) · [SRS](docs/SRS.md) · [FDS](docs/FDS.md) · [SDS](docs/SDS.md) · [ERD](docs/ERD.md) · [UID](docs/UID.md) · [CRYPTO](docs/CRYPTO.md) · [FAULTS](docs/FAULTS.md) · [DEPLOYMENT](docs/DEPLOYMENT.md)
 
 ## License / 라이선스
 
@@ -40,6 +40,6 @@ Experimental QR-based application encryption (OFF by default): [한국어](docs/
 
 ## Stabilization / 안정화
 
-[Improvement plan](docs/IMPROVEMENT-PLAN.md) · [Traceability](docs/TRACEABILITY.md) · [Test plan](docs/TEST-PLAN.md) · [Test report](docs/TEST-REPORT.md) · [Known issues](docs/KNOWN-ISSUES.md) · [Changelog](docs/CHANGELOG.md)
+[Traceability](docs/TRACEABILITY.md) · [Test plan](docs/TEST-PLAN.md) · [Test report](docs/TEST-REPORT.md) · [Known issues](docs/KNOWN-ISSUES.md) · [Changelog](docs/CHANGELOG.md)
 
 See [version management](docs/VERSIONING.md).

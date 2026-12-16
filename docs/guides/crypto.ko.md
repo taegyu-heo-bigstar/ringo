@@ -67,4 +67,4 @@ docker compose exec backend python -m snr_server.infrastructure.crypto.local_adm
 
 기본 OFF로 돌아갈 경우 전체 스택 재생성이 필요하며, 이전 등록 키가 있는 브라우저는 묵시적으로 평문 모드로 전환하지 않는다. 키 폐기 및 명시적 로컬 삭제 절차를 거친다. Native Windows의 실험적 키 저장소는 지원하지 않는다. Docker Linux 컨테이너 또는 Linux POSIX 환경을 사용한다.
 
-[암호화 프로파일](../CRYPTO.md) · [작업 계획](../CRYPTO-PLAN.md)
+[암호화 프로파일](../CRYPTO.md) · [시험 기록](../TEST-REPORT.md)

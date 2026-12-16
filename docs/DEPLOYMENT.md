@@ -58,9 +58,13 @@ None of these execution checks has yet been performed in the authoring environme
 - `docker compose build backend`
 - `docker compose build gateway`
 - `docker compose --profile test run --build --rm --no-deps test`
-- Integration CI runs isolated synthetic playback HTTP and volume persistence checks. Actual browser/physical device tests remain manual.
+- Integration CI covers synthetic HTTP and Chromium playback plus volume persistence. Physical mobile acceptance remains manual.
 
-See [REFACTORING](REFACTORING.md).
+### Server and client layout
+
+The backend image uses `apps/server/src/snr_server`. The gateway serves the static build from `apps/client`. Both builds use the repository root for [shared contracts](../contracts/README.md), including the fault catalog and offline OpenAPI export. Nginx and MediaMTX configuration live in `infrastructure`, with container startup under `deployment/docker`. The server still uses some FastAPI and SQL types directly. The client uses ES modules.
+
+When migrating a checkout from the old backend/frontend layout, stop the stack without removing volumes and take a consistent backup of SQLite and the separate key store. Record the working commit, Compose project name and volume names. Rebuild both images from the same revision and check health, camera records, synthetic playback and session history. If recovery is needed, restore the matching revision and compatible backup together. Do not attach a newer database to an older binary without a compatibility check.
 
 ## Experimental crypto profile
 

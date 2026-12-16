@@ -79,7 +79,7 @@ Linux의 rootful Docker에서는 compose.camera.yaml로 V4L2 카메라를 명시
 | deployment/docker/ | 컨테이너 실행 진입점 |
 | tests/integration/ | 합성 영상 HTTP 통합 검증 |
 
-빌드: `docker compose build backend`, `docker compose build gateway`. 두 이미지는 상대 애플리케이션 소스를 빌드하지 않는다. 기존 통합 실행 명령은 동일하다. 상세: [REFACTORING](docs/REFACTORING.md).
+빌드: `docker compose build backend`, `docker compose build gateway`. 두 이미지는 상대 애플리케이션 소스를 빌드하지 않는다. 기존 통합 실행 명령은 동일하다. 상세: [DEPLOYMENT](docs/DEPLOYMENT.md).
 
 ## 개발 및 시험
 
@@ -105,4 +105,4 @@ docker compose --profile test run --build --rm --no-deps test
 
 v1.106 이상 최신 안정 버전을 권장한다. 애플리케이션 자체의 최소 지원 버전 제한, 버전 조회 및 경고 기능은 두지 않는다. 실제 PQC 키 교환 여부는 별도 검증이 필요하다.
 
-[Stabilization / 안정화](docs/IMPROVEMENT-PLAN.md) · [Known issues](docs/KNOWN-ISSUES.md)
+[Stabilization / 안정화](docs/TEST-PLAN.md) · [Known issues](docs/KNOWN-ISSUES.md)
