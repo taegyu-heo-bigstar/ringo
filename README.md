@@ -23,7 +23,7 @@ Docker is the preferred Host deployment; clients use a browser/PWA. Native execu
 
 ## Design specifications / 설계 문서
 
-[SRS](docs/SRS.md) · [FDS](docs/FDS.md) · [SDS](docs/SDS.md) · [ERD](docs/ERD.md) · [UID](docs/UID.md) · [CRYPTO](docs/CRYPTO.md) · [FAULTS](docs/FAULTS.md) · [REFACTORING](docs/REFACTORING.md)
+[문서 목차](docs/README.md) · [클래스](docs/CLASS.md) · [시퀀스](docs/SEQUENCE.md) · [SRS](docs/SRS.md) · [FDS](docs/FDS.md) · [SDS](docs/SDS.md) · [ERD](docs/ERD.md) · [UID](docs/UID.md) · [CRYPTO](docs/CRYPTO.md) · [FAULTS](docs/FAULTS.md) · [REFACTORING](docs/REFACTORING.md)
 
 ## License / 라이선스
 

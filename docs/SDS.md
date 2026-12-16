@@ -1,5 +1,7 @@
 # Shinigami no Ringo — Software Design Specification (SDS)
 
+> 아래 초기 명세에는 계획 항목도 포함된다. 현재 동작과 인수 조건은 이 문서 끝의 단일 PC 항목과 [문서 목차](README.md)를 함께 참고한다.
+
 | 문서 정보 | 내용 |
 |---|---|
 | 프로젝트명 | shinigami-no-ringo |
@@ -487,3 +489,18 @@ Host OS, 카메라 식별, 최종 코덱·프로토콜·인코딩 설정, 미디
 ## 독립 암호화 구현 부록 (2026-12-11, 현행)
 
 SNR-HLS-GCM-1은 OFF 기본 및 실험 opt-in REQUIRED 정책이다. Server infrastructure/crypto/{primitives,key_store,media,local_admin}.py, application/crypto_sessions.py, api/crypto_routes.py를 사용한다. Client crypto/{keys,auth,hls-loader}.js 및 views/enrollment.js를 사용한다. 공통 프로파일은 contracts/crypto-policy.json에 기록된다. 기존 단일 backend의 전용 media route에서 MediaMTX 전체 HLS 리소스를 bounded fetch하여 인증 암호화한다. API는 인증 Bearer 토큰과 기존 HTTPS/Tailscale에 의존하며 제어 데이터 자체의 독립 AEAD는 제공하지 않는다. REQUIRED는 기존 평문 HLS/WebRTC 경로를 차단하고 HLS/fMP4만 지원한다. 내부 Host 및 MediaMTX는 신뢰 영역이며 악성 동일 Origin JavaScript나 Host 침해는 방어 범위 밖이다. 별도 POSIX 키 볼륨과 additive SQLite migration을 사용한다. 자세한 프로파일·제약·시험은 [CRYPTO](CRYPTO.md), [CRYPTO-PLAN](CRYPTO-PLAN.md), [DEPLOYMENT](DEPLOYMENT.md).
+
+## 단일 PC의 현행 실행 경계
+
+| 소유자 | 구현과 책임 | 수명주기 |
+|---|---|---|
+| 백엔드 | [조립](../apps/server/src/snr_server/main.py), 카메라와 세션 서비스, SQLite, FFmpeg 감시 | 카메라 설정과 세션 이력을 유지한다. 재시작 시 열린 세션을 정리한다. |
+| 게이트웨이 | [Nginx](../infrastructure/nginx/nginx.docker.conf), 정적 PWA와 동일 원점 API | 호스트 루프백에 HTTP를 게시하고 원격 접속에는 Serve HTTPS를 사용한다. |
+| MediaMTX | 호스트 네임스페이스와 분리된 게이트웨이 네트워크에서 캡처 스트림 중계 | 기본 녹화는 꺼져 있다. 사설 RTSP 사용 시 전용 계정과 네트워크를 추가한다. |
+| 모바일 PWA | [재생 제어](../apps/client/src/controllers/player-controller.js), [세션 기록](../apps/client/src/controllers/session-controller.js) | 프레임 콜백을 지원하면 실제 콜백, 미지원이면 playing 이벤트를 기준으로 기록한다. |
+
+기본 heartbeat는 15초이고 서버 세션 만료 기준은 45초다. 첫 프레임을 받은 뒤 전경에서 영상 진행이 20초 멈추면 버퍼 대기와 정지를 구분해 오류를 보고한다. 백그라운드와 일시정지 시간은 이 판정에서 제외한다. 세션 기록 장애는 캡처 장치 재시작의 근거로 쓰지 않는다.
+
+후속 다중 소스 설계에서는 서비스 ID, 카메라 ID, 스트림 별칭을 분리한다. 기존 관리 계약의 첫 카메라 경로를 바꾸기 전에 읽기 권한과 양쪽 소비자 버전 호환성을 검증한다.
+
+[현행 클래스](CLASS.md) · [재생 흐름](SEQUENCE.md) · [데이터 모델](ERD.md)

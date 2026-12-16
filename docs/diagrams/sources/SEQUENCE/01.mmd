@@ -1,0 +1,26 @@
+sequenceDiagram
+    actor U as 사용자
+    participant P as 모바일 PWA
+    participant G as Serve 및 Nginx
+    participant B as 백엔드
+    participant M as MediaMTX
+    U->>P: 카메라 선택 및 Play
+    P->>G: 재생 경로 요청
+    G->>B: 소유자와 카메라 확인
+    alt 허용
+        B-->>P: 동일 원점 영상 경로
+        P->>G: HLS 요청
+        G->>B: 내부 접근 확인
+        G->>M: 허용된 리소스 조회
+        M-->>P: 게이트웨이 경유 응답
+        P->>P: 첫 프레임 확인
+        P->>B: 세션 생성
+        loop 재생 중
+            P->>B: heartbeat
+        end
+        U->>P: Stop 또는 전환
+        P->>B: 기존 세션 종료
+    else 거부 또는 비활성
+        B-->>P: 403 또는 409
+        P-->>U: 오류 표시
+    end

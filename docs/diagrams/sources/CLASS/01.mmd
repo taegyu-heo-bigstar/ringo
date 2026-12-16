@@ -1,0 +1,31 @@
+classDiagram
+    class CaptureManager {
+        +devices()
+        +start(camera)
+        +stop(cid)
+        +inspect(camera, paths)
+    }
+    class Supervisor {
+        +snapshot()
+        +reset(cid)
+    }
+    class Store {
+        +initialize()
+        +finish_open(reason)
+        +expire(cutoff)
+    }
+    class PlayerController {
+        +start(cameraId, protocol)
+        +heartbeat(p)
+        +stop(reason)
+        +getStats()
+    }
+    class HlsPlayer {
+        +connect(url, protocol)
+        +disconnect()
+    }
+    Supervisor --> CaptureManager
+    Supervisor --> Store
+    PlayerController --> HlsPlayer
+    PlayerController ..> SessionAPI : HTTPS
+    SessionAPI --> Store

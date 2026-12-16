@@ -1,5 +1,7 @@
 # Shinigami no Ringo — User Interface Definition (UID)
 
+> 아래 초기 명세에는 계획 항목도 포함된다. 현재 동작과 인수 조건은 이 문서 끝의 단일 PC 항목과 [문서 목차](README.md)를 함께 참고한다.
+
 | 문서 정보 | 내용 |
 |---|---|
 | 프로젝트명 | shinigami-no-ringo |
@@ -254,3 +256,29 @@ apps/client/src/views에서 각 화면을 독립 모듈로 유지하고 controll
 ## Device Key (실험 프로파일)
 
 Device Key 메뉴는 Host QR 실시간 스캔, 비밀 입력의 수동 등록, 소유 증명 후 로컬 승인 안내, Authenticate, Close session, Forget local key를 제공한다. 서버 폐기는 Host CLI에서 수행한다. Scanner는 화면 이탈 및 백그라운드 진입 시 정지하고 이미지를 저장하지 않는다. Monitor 통계의 Application encryption은 실제 첫 영상 출력 이전에는 Not verified로 표시한다. OFF 및 REQUIRED 정책과 기존 PWA 테마를 유지한다. [CRYPTO](CRYPTO.md).
+
+## 모바일 상태와 사용자 조작
+
+| 화면 | 진입과 주요 정보 | 조작 · 오류 · 종료 |
+|---|---|---|
+| UI-001 Monitor | 카메라, 프로토콜, 영상 영역, 연결 상태와 재생 통계 | Play는 기존 플레이어를 먼저 중지한다. Connecting → Live, 대기 시 Buffering을 표시한다. 중지 또는 오류 뒤에는 이전 영상 소스를 비운다. |
+| Device Key | REQUIRED 또는 이전 등록 기기의 정책 변화 | QR 스캔·수동 입력 → 증명 확인 → PC 승인 대기 → 인증. 화면이 숨겨지면 스캔을 중단한다. 키 삭제와 서버 철회를 구분한다. |
+| UI-005/006 Death Note | 카메라, 세션 시각, 상태와 종료 사유 | 테마상의 사인과 실제 종료 사유를 구분한다. Heartbeat 기반 추정값을 시청 증명으로 표시하지 않는다. |
+| UI-008 Diagnostics | 게이트웨이와 백엔드 버전, 장애 이력 | version_drift의 true는 차이, false는 동일한 깨끗한 커밋, null은 확인 불가다. 상태 API가 실패해도 장애 이력은 별도 조회한다. |
+
+### UI-001 좁은 화면의 검토 기준
+
+```text
+Host available                 Monitor
+카메라 [ryuk ▼]           [HLS ▼]
+┌────────────────────────────────┐
+│           영상 영역             │
+└────────────────────────────────┘
+Live                    1280 × 720
+[Play]                      [Stop]
+애플리케이션 암호화 상태 · 세션 안내
+```
+
+이 배치는 검토용 예시다. 화면 회전과 잠금 복귀 후에도 중지 버튼과 오류 문구가 보여야 한다. 호스트 연결 가능, 첫 프레임 수신, 애플리케이션 암호화 상태를 따로 읽을 수 있어야 한다. OFF는 추가 암호화 설정이며 외부 구간 TLS 여부를 나타내지 않는다.
+
+[클라이언트 상태 구현](../apps/client/src/controllers/player-controller.js) · [QR 화면](../apps/client/src/views/enrollment.js)

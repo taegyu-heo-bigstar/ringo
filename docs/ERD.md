@@ -1,5 +1,7 @@
 # Shinigami no Ringo — Entity Relationship Diagram (ERD)
 
+> 아래 초기 명세에는 계획 항목도 포함된다. 현재 동작과 인수 조건은 이 문서 끝의 단일 PC 항목과 [문서 목차](README.md)를 함께 참고한다.
+
 - Version: 0.0.1
 - Date: 2026-12-10
 - Status: Initial design
@@ -86,3 +88,17 @@ SQLite는 Server의 infrastructure/persistence/database.py에서 관리한다. C
 ## 암호화 메타데이터 Migration
 
 PRAGMA user_version=1에서 death_note에 device_id 및 encryption_profile의 nullable TEXT 컬럼을 추가한다. 기존 행은 NULL로 유지한다. 기기 등록 메타데이터는 별도 POSIX Key Store에서 관리하므로 DB FK를 두지 않는다. Master/Session Key를 DB에 저장하지 않는다. enrollment 및 crypto session은 임시 상태이며 활성 인증 세션은 메모리 전용이다.
+
+## 실제 저장 경계와 무결성
+
+[SQLite 초기화](../apps/server/src/snr_server/infrastructure/persistence/database.py)를 기준으로 shinigami 한 건에는 재생 이력이 0개 이상 연결된다. death_note.shinigami_id는 필수 외래키이고 삭제 및 ID 변경을 제한한다. session_id는 유일하다. 장치명 변경은 stream_path를 재생성하지 않는다.
+
+| 데이터 | 저장 위치 | 검증 사항 |
+|---|---|---|
+| device_id, encryption_profile | death_note의 선택 열 | 과거 행과 일반 재생에는 값이 없을 수 있다. 기기 키 저장소와 DB 외래키 관계가 없다. |
+| ACTIVE | SQLite | 종료 시각과 사인이 비어 있다. |
+| CLOSED, ERROR, TIMEOUT, UNKNOWN | SQLite | 종료 시각은 시작보다 이르지 않으며 실제 사유는 termination_reason에 보관한다. |
+| 기기 키와 등록 상태 | 별도 보호된 파일 저장소 | 일상적인 DB 백업과 분리한다. |
+| 인증 세션과 요청 카운터 | 프로세스 메모리 | 재시작 시 새로 인증한다. 영상 바이트와 인증 키를 이력 테이블에 넣지 않는다. |
+
+Watari의 Death Note는 별도 서비스의 조치 원장이다. Ringo의 session_id와 Watari의 command_id 사이에는 외래키가 없다.

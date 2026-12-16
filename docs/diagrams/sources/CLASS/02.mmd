@@ -1,0 +1,23 @@
+classDiagram
+    class CryptoService {
+        +challenge(purpose, device)
+        +verify()
+        +require(token)
+        +begin_media()
+        +seal()
+        +sweep(store)
+    }
+    class KeyStore {
+        +issue(origin, ttl)
+        +verify_enrollment()
+        +approve(device)
+        +revoke(device)
+    }
+    class Session {
+        +device
+        +key_id
+        +counter
+        +expires
+    }
+    CryptoService --> KeyStore
+    CryptoService "1" *-- "0..*" Session

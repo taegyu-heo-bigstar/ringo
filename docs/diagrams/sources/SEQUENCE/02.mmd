@@ -1,0 +1,18 @@
+sequenceDiagram
+    actor H as PC 관리자
+    participant K as KeyStore
+    participant P as 모바일 PWA
+    participant B as CryptoService
+    H->>K: 일회 등록 발급
+    H-->>P: 로컬 QR 전달
+    P->>B: 등록 challenge 및 증명
+    B->>K: 등록 증명 확인
+    H->>K: 해당 기기 승인
+    P->>B: 인증 challenge 및 증명
+    B-->>P: 기기 인증 세션
+    P->>B: 보호된 HLS 요청
+    B-->>P: 인증 암호화된 리소스
+    H->>K: 기기 철회
+    P->>B: 다음 보호 요청
+    B-->>P: 접근 거절
+    P->>P: 일반 경로로 전환하지 않음

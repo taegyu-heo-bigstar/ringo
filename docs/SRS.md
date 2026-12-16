@@ -1,5 +1,7 @@
 # Shinigami no Ringo — Software Requirements Specification (SRS)
 
+> 아래 초기 명세에는 계획 항목도 포함된다. 현재 동작과 인수 조건은 이 문서 끝의 단일 PC 항목과 [문서 목차](README.md)를 함께 참고한다.
+
 - Version: 0.0.1
 - Date: 2026-12-10
 - Status: Draft (재구성본, 기존 SRS 원문 및 전체 요구사항 ID 대조 필요)
@@ -152,3 +154,16 @@ Host OS, 장치 식별 방식, 최종 인코딩 및 운영 프로토콜, 미디�
 ## 독립 암호화 실험 구현 (2026-12-11)
 
 SR-CRY의 초기 구현은 기기별 32-byte PSK의 물리 QR 전달, 로컬 승인, HKDF/HMAC 기반 상호 소유 증명, 일반 HLS 리소스의 AES-256-GCM 인증 암호화 및 REQUIRED 시 평문 미디어 차단이다. OFF 기본값을 유지한다. 실험 프로파일 외 기능 및 실기기 검증은 [CRYPTO-PLAN](CRYPTO-PLAN.md)과 [CRYPTO](CRYPTO.md)의 구현 상태를 따른다. 장기 PSK 유출 이후 순방향 비밀성, 저장 시 암호화, 독립적으로 신뢰하는 Client 배포는 별도 요구사항이다.
+
+## 단일 PC에서 모바일까지의 검증 요구사항
+
+| ID | 기능 · 화면 | 검증 절차와 합격 기준 | 근거 |
+|---|---|---|---|
+| RH-R01 | F01 · UI-003 | 동일 USB 장치를 두 번 등록한다. 첫 등록만 성공하고 기존 ID와 경로를 보존한다. | [서버 시험](../apps/server/tests/test_backend.py) |
+| RH-R02 | F02 · UI-001 | 허가된 모바일에서 연속 프레임을 확인한다. 권한 없는 접속에는 영상이 반환되지 않아야 한다. | AT-003~005, 실제 단말 시험 필요 |
+| RH-R03 | F03 · Device Key | 실험 모드에서 승인, 인증, 재생 후 철회한다. 이후 보호 요청은 거절되고 일반 영상 경로로 재시도하지 않아야 한다. | [합성 영상 시험](../tests/integration/crypto_smoke.py), AT-012 |
+| RH-R04 | F04 · UI-005 | 반복 종료는 같은 결과를 반환한다. 마지막 heartbeat가 만료 기준을 넘은 세션은 정리 후 TIMEOUT이다. | [세션 시험](../apps/server/tests/test_backend.py), AT-006 |
+| RH-R05 | F05 · UI-008 | 같은 호스트에서 Misa와 Watari Core를 각각 중단한 뒤 기존 모바일 영상의 재생 진행을 기록한다. | 통합 시험 필요 |
+| RH-R06 | UI-008 | 같은 커밋이라도 수정 여부가 불명확하면 동일 빌드로 확정하지 않는다. | [클라이언트 시험](../apps/client/tests/client.test.js) |
+
+[인수 시험 계획](TEST-PLAN.md)의 장치·네트워크·커밋·시각과 결과를 같이 남긴다. 영상 원본과 기기 키는 시험 보고서에서 제외한다.
