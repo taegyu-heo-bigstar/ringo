@@ -68,7 +68,10 @@
 <div class="toolbar"><button id="prev-history">Previous</button><span id="page-number"></span><button id="next-history">Next</button></div>
 <pre id="history-detail" hidden></pre>
 </section>
-<section id="settings" hidden><h2>Settings</h2><div class="fields"><label>Default Shinigami <select id="default-camera"></select></label><label>Preferred Protocol <select id="default-protocol"></select></label><label class="check"><input id="default-stats" type="checkbox"> Show statistics</label></div><button id="save-settings">Save</button><p class="muted">설정은 이 브라우저에만 저장됩니다. 네트워크 및 보안 설정은 Host에서 관리합니다.</p></section>
+<section id="settings" hidden><h2>Settings</h2><div class="fields"><label>Default Shinigami <select id="default-camera"></select></label><label>Preferred Protocol <select id="default-protocol"></select></label><label class="check"><input id="default-stats" type="checkbox"> Show statistics</label></div><button id="save-settings">Save</button><p class="muted">설정은 이 브라우저에만 저장됩니다. 네트워크 및 보안 설정은 Host에서 관리합니다.</p>
+<div class="heading"><h3>분석 서비스</h3><button id="find-misa" type="button">Misa 탐색</button></div>
+<p class="muted">전용 네트워크의 실행 인스턴스만 표시합니다. 영상 연결은 Misa에서 승인하세요.</p>
+<div id="misa-results" role="status"></div></section>
 <section id="diagnostics" hidden>
 <div class="heading"><h2>Diagnostics</h2><button id="refresh-diagnostics">Refresh</button></div>
 <p class="muted">Observed operational conditions and client-reported events. Unknown values are not proof of health.</p>

@@ -22,3 +22,4 @@ jobs:
           export RINGO_MANAGED_MTX_CONFIG="$RUNNER_TEMP/mediamtx.yml"
           python scripts/make-watari-mediamtx-config.py "$RINGO_MANAGED_MTX_CONFIG"
           docker compose -f compose.yaml -f compose.watari.yaml config --quiet
+          scripts/discovery-compose.sh config --quiet

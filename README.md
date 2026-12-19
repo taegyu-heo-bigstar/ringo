@@ -1,5 +1,7 @@
 # ringo
 
+[Misa 탐색과 전용 RTSP 연결](docs/DISCOVERY.ko.md) · 동일 PC에서 선택적으로 사용하는 UDP 탐색
+
 > L、知っているか？ 死神はリンゴしか食べない。
 >
 > Now you can watch your Shinigami through your very own Note.

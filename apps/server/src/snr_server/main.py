@@ -1,5 +1,6 @@
 """Composition root: dependency construction and application lifecycle."""
-from .version import VERSION
+from .version import VERSION, ROLES
+from .discovery import advertise
 import asyncio
 import logging
 import sqlite3
@@ -85,7 +86,8 @@ def create_app(settings=None, capture=None):
         stop = asyncio.Event()
         monitor = asyncio.create_task(supervision_loop(stop)) if isinstance(capture, CaptureManager) else None
         try:
-            yield
+            with advertise("ringo", VERSION, ROLES["backend"]["ringo.rtsp"]):
+                yield
         finally:
             stop.set()
             if monitor:

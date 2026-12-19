@@ -11,6 +11,7 @@
     "/api/v1/system/protocols": {
       "get": 200
     },
+    "/api/v1/system/discovery": {"post": 200},
     "/api/v1/system/status": {
       "get": 200
     },

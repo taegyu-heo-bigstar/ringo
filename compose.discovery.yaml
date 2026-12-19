@@ -1,0 +1,11 @@
+# Apply after compose.watari.yaml. The backend shares the gateway network namespace.
+services:
+  gateway:
+    networks:
+      watari-media:
+        interface_name: wtmedia0
+  backend:
+    environment:
+      WATARI_DISCOVERY: "${WATARI_DISCOVERY:-1}"
+      DISCOVERY_ID: "${RINGO_ID:-ringo-01}"
+      DISCOVERY_NAME: "${RINGO_DISPLAY_NAME:-}"

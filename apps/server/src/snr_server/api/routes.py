@@ -1,4 +1,5 @@
 from ..version import VERSION, metadata
+from ..discovery import discover
 from fastapi import APIRouter, Query, Request, Response
 from urllib.parse import urlsplit
 import re
@@ -29,6 +30,10 @@ def session_router(sessions):
 
 def system_router(store, capture, settings, supervisor, faults, protocols, cameras):
     router = APIRouter()
+    @router.post("/api/v1/system/discovery")
+    def find_misa():
+        return discover("misa")
+
     @router.get("/api/v1/system/status")
     def system_status():
         snapshot = supervisor.snapshot()
