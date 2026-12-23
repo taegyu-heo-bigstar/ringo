@@ -2,7 +2,7 @@
 
 **English** | [한국어](installation.ko.md) | [README](../../readme.en.md)
 
-Version 0.0.1, development preview. Install Docker only on the Host; remote PC/mobile clients use Tailscale and a browser. This is not a validated production deployment.
+Version 0.0.2, development preview. Install Docker only on the Host; remote PC/mobile clients use Tailscale and a browser. This is not a validated production deployment.
 
 ## 1. Prerequisites
 
@@ -71,7 +71,7 @@ docker compose logs --tail=100 backend mediamtx gateway
 
 The build downloads images and npm/pip dependencies. Host Python, Node.js, FFmpeg and Nginx are not required. Direct dependencies and image tags are versioned, but transitive dependencies and image digests are not fully locked.
 
-Once the backend is healthy, open http://127.0.0.1:8080 on the Host. Shinigami → Summon → FFmpeg synthetic test pattern → register → Monitor → select camera → Play.
+Once the backend is healthy, open http://127.0.0.1:8080 on the Host. Shinigami (Camera) → Summon (Add Camera) → FFmpeg synthetic test pattern → register → Monitor → select camera → Play.
 
 If access fails, inspect container state and logs. The healthcheck verifies API and media-server responses, not successful video playback.
 

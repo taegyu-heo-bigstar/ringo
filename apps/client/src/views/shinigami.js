@@ -5,7 +5,7 @@ export function createCameras({player,showPage,history,settingsView}) {
 function renderCameras() {
     const list = $("camera-list");
     list.replaceChildren();
-    if (!cameras.length) list.append(element("p", "No Shinigami summoned."));
+    if (!cameras.length) list.append(element("p", "No cameras registered."));
     for (const c of cameras) {
         const card = element("article", undefined, "camera-card");
         card.append(element("h3", c.name), element("p", c.status),
@@ -19,7 +19,7 @@ function renderCameras() {
             button("Details", async () => displayObject("camera-detail", await api("/shinigami/" + c.id))),
             button("Edit", () => openForm(c)),
             button(c.enabled ? "Disable" : "Enable", async () => {
-                if (c.enabled && !confirm("Disable this Shinigami and stop its stream?")) return;
+                if (c.enabled && !confirm("Disable this camera and stop its stream?")) return;
                 if (player.current?.cameraId === c.id) player.stop("USER_STOP");
                 await api("/shinigami/" + c.id + (c.enabled ? "/disable" : "/enable"), {method:"POST"});
                 await refreshCameras();
@@ -63,8 +63,8 @@ async function openForm(c = null) {
     $("bitrate").value = c ? c.bitrate_kbps ?? "" : 2000;
     $("gop").value = c?.gop_size ?? "";
     $("enabled").checked = c?.enabled ?? true;
-    $("form-title").textContent = c ? "Edit Shinigami" : "Summon a Shinigami";
-    $("save-camera").textContent = c ? "Save" : "Summon";
+    $("form-title").textContent = c ? "Edit Shinigami (Camera)" : "Summon (Add Camera)";
+    $("save-camera").textContent = c ? "Save" : "Summon (Add Camera)";
     $("camera-form").hidden = false;
     $("camera-form").scrollIntoView({block:"nearest"});
 }

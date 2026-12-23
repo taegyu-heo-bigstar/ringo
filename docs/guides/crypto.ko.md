@@ -2,7 +2,7 @@
 
 [English](crypto.en.md) | **한국어**
 
-버전 0.0.1 / SNR-HLS-GCM-1. 기본 OFF. 이 프로파일은 독립 보안 심사 및 실제 모바일/Tailnet 시험 전의 개발 프리뷰이며 운영 환경에서 신뢰할 만한 완성된 보안 제품으로 간주하지 않는다. 기존 Tailscale Grants/HTTPS를 유지한다.
+버전 0.0.2 / SNR-HLS-GCM-1. 기본 OFF. 이 프로파일은 독립 보안 심사 및 실제 모바일/Tailnet 시험 전의 개발 프리뷰이며 운영 환경에서 신뢰할 만한 완성된 보안 제품으로 간주하지 않는다. 기존 Tailscale Grants/HTTPS를 유지한다.
 
 ## 1. 격리된 로컬 시험
 
@@ -26,7 +26,7 @@ docker compose up -d --build --wait
 docker compose ps
 ```
 
-Host에서 http://127.0.0.1:8080 을 열고 Device Key 화면을 확인한다. LOCAL_DEV는 Serve 및 LAN에 노출하지 않는다.
+Host에서 http://127.0.0.1:8080 을 열고 Settings 안의 Device Key를 확인한다. LOCAL_DEV는 Serve 및 LAN에 노출하지 않는다.
 
 ## 2. 기기 등록
 
@@ -36,7 +36,7 @@ Host의 신뢰할 수 있는 로컬 터미널에서 실행한다.
 docker compose exec backend python -m snr_server.infrastructure.crypto.local_admin issue
 ```
 
-Client에서 Device Key → Scan QR을 선택하고 Host 화면을 직접 스캔한다. 동일한 Origin으로 제공되는 Client에서만 등록된다. 스캔은 브라우저 메모리에서 처리되며 사진을 저장하거나 업로드하지 않는다. 키 등록 시점에 Host와 Client가 연결되어 있어야 한다. 모바일 카메라 권한과 HTTPS가 필요하며 실제 실기기 호환성은 검증 대상이다.
+Client에서 Settings → Device Key → Scan QR을 선택하고 Host 화면을 직접 스캔한다. 동일한 Origin으로 제공되는 Client에서만 등록된다. 스캔은 브라우저 메모리에서 처리되며 사진을 저장하거나 업로드하지 않는다. 키 등록 시점에 Host와 Client가 연결되어 있어야 한다. 모바일 카메라 권한과 HTTPS가 필요하며 실제 실기기 호환성은 검증 대상이다.
 
 PC에서 직접 스캔할 수 없을 경우 `issue --manual`로 발급한 원문을 신뢰되는 로컬 방식으로 입력한다. 원격 화면 공유, 메신저, 클립보드 동기화, 터미널 녹화 및 QR 촬영을 피한다. 키 원문이 표시된 터미널의 스크롤백을 보호한다.
 

@@ -1,5 +1,5 @@
 {
-  "version": "0.0.1",
+  "version": "0.0.2",
   "paths": {
     "/api/v1/version": {"get": 200},
     "/api/v1/health": {

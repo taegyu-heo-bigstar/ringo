@@ -2,7 +2,7 @@
 
 [English](installation.en.md) | **한국어** | [README](../../readme.ko.md)
 
-버전 0.0.1 / 개발 프리뷰. Host에만 Docker를 설치한다. 원격 모니터링 PC 및 모바일은 Tailscale과 브라우저를 사용한다. 실제 실행 검증 전까지 운영 배포용으로 간주하지 않는다.
+버전 0.0.2 / 개발 프리뷰. Host에만 Docker를 설치한다. 원격 모니터링 PC 및 모바일은 Tailscale과 브라우저를 사용한다. 실제 실행 검증 전까지 운영 배포용으로 간주하지 않는다.
 
 ## 1. 환경 준비
 
@@ -73,7 +73,7 @@ docker compose logs --tail=100 backend mediamtx gateway
 
 빌드 중 npm 및 pip 의존성과 컨테이너 이미지를 내려받는다. 정상 빌드 후 Host에 별도 Python/Node.js/FFmpeg/Nginx가 필요 없다. 의존성은 버전이 지정된 직접 패키지와 이미지 태그를 사용하지만 이미지 digest 및 전이 의존성까지 완전히 고정된 재현 빌드는 아니다.
 
-백엔드가 healthy가 되면 Host에서 http://127.0.0.1:8080에 접속한다. Shinigami → Summon → FFmpeg synthetic test pattern → 등록 → Monitor → 카메라 선택 → Play 순서다.
+백엔드가 healthy가 되면 Host에서 http://127.0.0.1:8080에 접속한다. Shinigami (Camera) → Summon (Add Camera) → FFmpeg synthetic test pattern → 등록 → Monitor → 카메라 선택 → Play 순서다.
 
 접속 실패 시 컨테이너 상태와 로그를 확인한다. healthcheck는 제어 API와 MediaMTX 응답을 점검하며 영상 재생 성공을 보장하지 않는다.
 

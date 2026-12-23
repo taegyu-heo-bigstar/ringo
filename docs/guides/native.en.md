@@ -8,7 +8,7 @@
 
 A lightweight, privacy-focused, self-hosted camera monitoring system.
 
-**Version: 0.0.1 · Development preview**
+**Version: 0.0.2 · Development preview**
 
 Docker Compose is now the preferred deployment path. This guide preserves the native alternative for direct Windows camera capture and manual development. See [Docker installation](installation.en.md).
 
@@ -16,7 +16,7 @@ Docker Compose is now the preferred deployment path. This guide preserves the na
 
 - Monitor: browser-based live playback via HLS/LL-HLS.
 - Shinigami: register, configure, enable and disable camera devices.
-- Death Note: SQLite-backed playback session history. Cause of death: Heart Attack.
+- Death Note (Playback History): SQLite-backed playback session history. Cause of death: Heart Attack.
 - Local-first PWA assets, Tailscale access, no cloud video storage.
 - WebRTC/WHEP adapter is experimental and disabled by default.
 - Optional independent application encryption is designed, not implemented.
@@ -76,7 +76,7 @@ nginx -p "$PWD/" -c infrastructure/nginx/nginx.conf
 
 PowerShell: `nginx -p "$($PWD.Path)/" -c infrastructure/nginx/nginx.conf`.
 
-Open http://127.0.0.1:8080. In Shinigami, summon the synthetic test source or an available camera, then select it in Monitor and press Play. Default LL-HLS is a provisional profile. Stop Nginx with the same prefix and `-s stop`; stop Uvicorn and MediaMTX in their terminals. Runtime files are ignored by Git.
+Open http://127.0.0.1:8080. In Shinigami (Camera), use Summon (Add Camera) to register the synthetic test source or an available camera, then select it in Monitor and press Play. Default LL-HLS is a provisional profile. Stop Nginx with the same prefix and `-s stop`; stop Uvicorn and MediaMTX in their terminals. Runtime files are ignored by Git.
 
 **Never expose a local-development instance to a network or use Tailscale Serve with SNR_LOCAL_DEV=1.**
 

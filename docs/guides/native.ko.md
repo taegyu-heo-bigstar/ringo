@@ -8,7 +8,7 @@
 
 PC와 모바일에서 개인 카메라의 실시간 영상을 안전하게 확인하는 개인정보 보호 중심의 경량 자체 호스팅 시스템.
 
-**버전: 0.0.1 · 개발 프리뷰**
+**버전: 0.0.2 · 개발 프리뷰**
 
 Docker Compose를 기본 배포 경로로 사용한다. 본 문서는 Windows 카메라 직접 연결 및 수동 개발을 위한 네이티브 대체 경로다. [Docker 설치 가이드](installation.ko.md)를 참조한다.
 
@@ -16,7 +16,7 @@ Docker Compose를 기본 배포 경로로 사용한다. 본 문서는 Windows �
 
 - Monitor: HLS/LL-HLS를 이용한 브라우저 기반 실시간 영상 재생.
 - Shinigami: 카메라 등록, 설정, 활성화 및 비활성화.
-- Death Note: SQLite 기반 영상 재생 세션 이력. 사인은 Heart Attack.
+- Death Note (Playback History): SQLite 기반 영상 재생 세션 이력. 사인은 Heart Attack.
 - 로컬 PWA 리소스, Tailscale 접근, 클라우드 영상 저장 미사용.
 - WebRTC/WHEP 어댑터는 실험적 구현이며 기본적으로 비활성화되어 있다.
 - 독립 암호화는 Docker/Linux 실험 프로파일에 구현되어 있다. 본 네이티브 가이드는 기본 OFF 모드만 다룬다.
@@ -76,7 +76,7 @@ nginx -p "$PWD/" -c infrastructure/nginx/nginx.conf
 
 PowerShell: `nginx -p "$($PWD.Path)/" -c infrastructure/nginx/nginx.conf`.
 
-http://127.0.0.1:8080에 접속한다. Shinigami에서 합성 테스트 영상 소스 또는 사용 가능한 카메라를 등록하고, Monitor에서 선택한 후 Play를 누른다. 기본 LL-HLS는 잠정 프로파일이다. Nginx는 동일한 prefix에 `-s stop` 옵션을 사용하여 종료하고, Uvicorn과 MediaMTX는 각 터미널에서 종료한다. 런타임 파일은 Git 관리 대상에서 제외된다.
+http://127.0.0.1:8080에 접속한다. Shinigami (Camera)의 Summon (Add Camera)에서 합성 테스트 영상 소스 또는 사용 가능한 카메라를 등록하고, Monitor에서 선택한 후 Play를 누른다. 기본 LL-HLS는 잠정 프로파일이다. Nginx는 동일한 prefix에 `-s stop` 옵션을 사용하여 종료하고, Uvicorn과 MediaMTX는 각 터미널에서 종료한다. 런타임 파일은 Git 관리 대상에서 제외된다.
 
 **로컬 개발 인스턴스를 네트워크에 노출하거나 SNR_LOCAL_DEV=1 상태에서 Tailscale Serve를 사용하지 않는다.**
 

@@ -15,15 +15,15 @@ const diagnostics=createDiagnostics();
 const cameras=createCameras({player,showPage,history,settingsView});
 bindMonitor(player,cameras);
 const enrollment=bindEnrollment({player,showPage,cameras});
-async function showPage(page) {
-    if (page !== "enrollment") enrollment.stopScan();
+async function showPage(page, {refreshSettings = true} = {}) {
+    if (page !== "settings") enrollment.stopScan();
     if (page !== "monitor" && player.current) player.stop("USER_STOP");
-    for (const section of document.querySelectorAll("main section")) section.hidden = section.id !== page;
+    for (const section of document.querySelectorAll("main > section")) section.hidden = section.id !== page;
     for (const btn of document.querySelectorAll("nav button")) {
         if (btn.dataset.page === page) btn.setAttribute("aria-current","page");
         else btn.removeAttribute("aria-current");
     }
-    if (page === "shinigami" || page === "monitor" || page === "settings") await cameras.refresh();
+    if (page === "shinigami" || page === "monitor" || (page === "settings" && refreshSettings)) await cameras.refresh();
     if (page === "death-note") { history.reset(); await cameras.refresh(); await history.refresh(); }
     if (page === "diagnostics") await diagnostics.refresh();
 }
@@ -37,4 +37,10 @@ async function refreshHealth() {
 }
 setInterval(refreshHealth,10000);
 for (const btn of document.querySelectorAll("nav button")) btn.addEventListener("click",run(()=>showPage(btn.dataset.page)));
-run(async ()=>{await refreshHealth(); if (await enrollment.refresh()) await showPage("enrollment"); else await cameras.refresh();})().catch(()=>{});
+run(async ()=>{
+    await refreshHealth();
+    if (await enrollment.refresh()) {
+        await showPage("settings", {refreshSettings:false});
+        $("device-key-title").focus();
+    } else await cameras.refresh();
+})().catch(()=>{});

@@ -2,7 +2,7 @@
 
 **English** | [한국어](operation.ko.md) | [Installation guide](installation.en.md)
 
-Version 0.0.1, development preview. Remote integration and security validation remain pending. Run commands from the repository root; add the same -f options if using the camera override.
+Version 0.0.2, development preview. Remote integration and security validation remain pending. Run commands from the repository root; add the same -f options if using the camera override.
 
 ## 1. Local lifecycle
 

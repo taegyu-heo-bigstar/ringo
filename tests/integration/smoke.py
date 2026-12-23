@@ -37,7 +37,7 @@ def main():
     parser.add_argument("--persistence-only",action="store_true")
     args=parser.parse_args()
     wait(lambda:request("/api/v1/health").get("status")=="ok")
-    assert b"SHINIGAMI NO RINGO" in request("/")
+    assert b"<h1>Ringo</h1>" in request("/")
     assert b"PlayerController" in request("/js/controllers/player-controller.js")
     cameras=request("/api/v1/shinigami")
     if args.persistence_only:

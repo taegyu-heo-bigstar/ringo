@@ -1,6 +1,6 @@
 # Ringo version management — VMC-001
 
-Product version is maintained in root `VERSION` (currently 0.0.1). Run
+Product version is maintained in root `VERSION` (currently 0.0.2). Run
 `python scripts/sync-version.py --write` after an approved update; check mode is the CI gate.
 The package declarations and server version constant are generated/checked. Existing health/status APIs retain their version field.
 With existing owner/device authentication, `GET /api/v1/version` returns backend metadata.

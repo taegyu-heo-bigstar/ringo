@@ -10,7 +10,7 @@ A lightweight, privacy-focused, self-hosted camera monitoring system.
 
 PC와 모바일에서 개인 카메라의 실시간 영상을 확인하는 개인정보 보호 중심의 경량 자체 호스팅 시스템.
 
-**Version: 0.0.1 · Development preview · Docker Compose**
+**Version: 0.0.2 · Development preview · Docker Compose**
 
 [PC USB 카메라에서 모바일까지 · 기밀성과 단일 PC 연동](docs/SINGLE-HOST.ko.md)
 

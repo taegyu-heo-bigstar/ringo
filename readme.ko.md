@@ -8,15 +8,15 @@
 
 PC와 모바일에서 개인 카메라의 실시간 영상을 확인하는 개인정보 보호 중심의 경량 자체 호스팅 시스템.
 
-**버전: 0.0.1 · 개발 프리뷰**
+**버전: 0.0.2 · 개발 프리뷰**
 
 [모바일 영상 기밀성과 단일 PC 연동 설계](docs/SINGLE-HOST.ko.md)
 
 ## 주요 기능
 
 - Monitor: HLS/LL-HLS 기반 브라우저 실시간 영상 재생.
-- Shinigami: 카메라 등록, 설정, 활성화 및 비활성화.
-- Death Note: SQLite 기반 재생 세션 추정 기록. 사인은 Heart Attack.
+- Shinigami (Camera): 카메라 등록, 설정, 활성화 및 비활성화.
+- Death Note (Playback History): SQLite 기반 재생 세션 추정 기록. 사인은 Heart Attack.
 - PC와 모바일에서 동일한 반응형 웹/PWA 사용.
 - Diagnostics: 장애 코드·로컬 이력 및 제한된 카메라 자동 복구.
 - Docker Compose 기반 배포, 로컬 리소스, 클라우드 영상 저장 미사용.
@@ -54,7 +54,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-http://127.0.0.1:8080에 접속한다. Shinigami에서 합성 영상 소스를 등록하고 Monitor에서 선택 후 Play를 누른다.
+http://127.0.0.1:8080에 접속한다. Shinigami (Camera)의 Summon (Add Camera)에서 합성 영상 소스를 등록하고 Monitor에서 선택 후 Play를 누른다.
 
 **로컬 개발 모드를 Tailscale Serve 또는 외부 네트워크에 노출하지 않는다.** 종료 명령은 `docker compose down`이며 데이터는 유지된다.
 

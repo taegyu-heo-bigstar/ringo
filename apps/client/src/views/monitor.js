@@ -4,7 +4,7 @@ export function bindMonitor(player,cameras) {
     $("refresh-monitor").onclick=run(cameras.refresh);
 $("play").onclick = run(async () => {
     const id = Number($("camera-select").value);
-    if (!id) throw new Error("Select a Shinigami first");
+    if (!id) throw new Error("Select a camera first");
     await player.start(id,$("protocol-select").value);
 });
 $("stop").onclick = ()=>player.stop("USER_STOP");

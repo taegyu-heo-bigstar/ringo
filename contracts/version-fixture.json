@@ -3,7 +3,7 @@
   "project": "ringo",
   "image_component": null,
   "component": "gateway",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "revision": null,
   "dirty": null,
   "contracts": {

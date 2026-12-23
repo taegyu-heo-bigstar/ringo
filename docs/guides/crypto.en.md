@@ -2,7 +2,7 @@
 
 **English** | [한국어](crypto.ko.md)
 
-Version 0.0.1 / SNR-HLS-GCM-1. OFF by default. This is a development preview without independent security audit or real mobile/Tailnet acceptance. Keep existing Tailscale Grants and HTTPS.
+Version 0.0.2 / SNR-HLS-GCM-1. OFF by default. This is a development preview without independent security audit or real mobile/Tailnet acceptance. Keep existing Tailscale Grants and HTTPS.
 
 ## 1. Isolated local test
 
@@ -26,7 +26,7 @@ docker compose up -d --build --wait
 docker compose ps
 ```
 
-Open http://127.0.0.1:8080 on the Host and inspect Device Key. Never expose LOCAL_DEV via Serve or LAN.
+Open http://127.0.0.1:8080 on the Host and inspect Device Key in Settings. Never expose LOCAL_DEV via Serve or LAN.
 
 ## 2. Device enrollment
 
@@ -36,7 +36,7 @@ From a trusted local Host terminal:
 docker compose exec backend python -m snr_server.infrastructure.crypto.local_admin issue
 ```
 
-On the Client select Device Key → Scan QR and physically scan the Host display. The Client origin must match the QR origin exactly. The scanner operates in browser memory without saving or uploading photographs. Camera permission and a secure context are required; physical-device compatibility remains to be tested.
+On the Client select Settings → Device Key → Scan QR and physically scan the Host display. The Client origin must match the QR origin exactly. The scanner operates in browser memory without saving or uploading photographs. Camera permission and a secure context are required; physical-device compatibility remains to be tested.
 
 For manual PC entry, `issue --manual` displays the secret payload on the local console. Transfer locally; avoid messaging, remote screen sharing, synced clipboard, terminal recording and photographs. Protect terminal scrollback.
 

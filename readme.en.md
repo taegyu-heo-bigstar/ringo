@@ -8,13 +8,13 @@
 
 A lightweight, privacy-focused, self-hosted camera monitoring system for PC and mobile.
 
-**Version: 0.0.1 · Development preview**
+**Version: 0.0.2 · Development preview**
 
 ## Features
 
 - Monitor: browser-based HLS/LL-HLS live video.
-- Shinigami: register, configure, enable and disable cameras.
-- Death Note: SQLite-backed playback session estimates; cause of death: Heart Attack.
+- Shinigami (Camera): register, configure, enable and disable cameras.
+- Death Note (Playback History): SQLite-backed playback session estimates; cause of death: Heart Attack.
 - Shared responsive browser/PWA client for PC and mobile.
 - Diagnostics: operational faults, local journal and bounded camera recovery.
 - Docker Compose deployment, local assets, no cloud video storage.
@@ -52,7 +52,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Open http://127.0.0.1:8080. Summon the synthetic source in Shinigami, select it in Monitor, then press Play.
+Open http://127.0.0.1:8080. Register the synthetic source in Shinigami (Camera) using Summon (Add Camera), select it in Monitor, then press Play.
 
 **Never expose local development mode through Tailscale Serve or a public interface.** Stop it with `docker compose down` (data persists).
 
