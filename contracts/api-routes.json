@@ -1,5 +1,5 @@
 {
-  "version": "0.0.2",
+  "version": "0.0.3",
   "paths": {
     "/api/v1/version": {"get": 200},
     "/api/v1/health": {
@@ -40,6 +40,9 @@
     },
     "/api/v1/shinigami/{cid}/endpoints": {
       "get": 200
+    },
+    "/api/v1/shinigami/{cid}/publish-credentials": {
+      "post": 200
     },
     "/api/v1/sessions": {
       "post": 201

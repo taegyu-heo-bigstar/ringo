@@ -98,6 +98,8 @@ class Supervisor:
                     # Media API uncertainty alone is not proof of recovery.
                     if status not in {"UNKNOWN", "STARTING"}:
                         self.faults.observe(candidate, code == candidate, cid)
+                if row.get("source_type") == "host":
+                    continue
                 state = self.retries.setdefault(cid, {"attempts":0,"next":now,"stable":None})
                 if status == "ONLINE":
                     if state["stable"] is None:

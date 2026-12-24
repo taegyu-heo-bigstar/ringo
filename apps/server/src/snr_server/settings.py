@@ -21,6 +21,7 @@ class Settings:
     key_store_path: Path = Path("runtime/keys")
     heartbeat_seconds: int = 15
     timeout_seconds: int = 45
+    host_rtsp_port: int = 0
 
     @classmethod
     def from_env(cls):
@@ -40,6 +41,7 @@ class Settings:
             crypto_experimental=flag("SNR_CRYPTO_EXPERIMENTAL"),
             hls_cdn_secret=os.getenv("SNR_HLS_CDN_SECRET",""),
             key_store_path=Path(os.getenv("SNR_KEY_STORE_PATH","runtime/keys")),
+            host_rtsp_port=int(os.getenv("SNR_HOST_RTSP_PORT", "0")),
         )
 
     def validate(self):
@@ -58,3 +60,5 @@ class Settings:
                 raise ValueError("Set SNR_OWNER_LOGIN and HTTPS SNR_PUBLIC_ORIGIN; or explicitly enable local-only development")
         if not 0 < self.heartbeat_seconds < self.timeout_seconds:
             raise ValueError("Invalid session timeouts")
+        if not 0 <= self.host_rtsp_port <= 65535:
+            raise ValueError("Invalid Windows camera RTSP port")

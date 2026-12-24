@@ -8,7 +8,7 @@
 
 A lightweight, privacy-focused, self-hosted camera monitoring system for PC and mobile.
 
-**Version: 0.0.2 · Development preview**
+**Version: 0.0.3 · Development preview**
 
 ## Features
 

@@ -21,7 +21,9 @@ def install_security(app, settings, faults, crypto):
         if host not in {"127.0.0.1", "::1", "testclient"}:
             faults.event("SEC_ACCESS_DENIED")
             return JSONResponse({"detail": "Direct access denied"}, 403)
-        if not settings.local_dev and request.headers.get("x-snr-user") != settings.owner_login:
+        media_auth = (settings.host_rtsp_port and request.method == "POST"
+                      and request.url.path == "/internal/rtsp-auth")
+        if not media_auth and not settings.local_dev and request.headers.get("x-snr-user") != settings.owner_login:
             faults.event("SEC_ACCESS_DENIED")
             return JSONResponse({"detail": "Access denied"}, 403)
         if not allowed_origin(request, settings):
@@ -31,7 +33,7 @@ def install_security(app, settings, faults, crypto):
                 "content-type", "").split(";")[0].strip().lower() == "application/json":
             faults.event("CFG_INVALID_VALUE")
             return JSONResponse({"detail": "JSON required"}, 415)
-        if settings.crypto_mode == "REQUIRED":
+        if settings.crypto_mode == "REQUIRED" and not media_auth:
             path = request.url.path
             bootstrap = {"/api/v1/health","/api/v1/crypto/policy","/api/v1/crypto/enrollment/challenge",
                          "/api/v1/crypto/enrollment/confirm","/api/v1/crypto/auth/challenge","/api/v1/crypto/auth/verify",

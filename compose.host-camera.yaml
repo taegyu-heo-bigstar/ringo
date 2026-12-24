@@ -1,0 +1,15 @@
+# Standalone Windows camera ingress. The gateway owns the shared network namespace.
+services:
+  gateway:
+    ports:
+      - "127.0.0.1:${SNR_HOST_RTSP_PORT:-18554}:8554"
+  mediamtx:
+    environment:
+      MTX_RTSPADDRESS: "0.0.0.0:8554"
+      MTX_AUTHMETHOD: http
+      MTX_AUTHHTTPADDRESS: "http://127.0.0.1:8000/internal/rtsp-auth"
+      MTX_AUTHHTTPEXCLUDE_0_ACTION: api
+      MTX_PATHDEFAULTS_OVERRIDEPUBLISHER: "false"
+  backend:
+    environment:
+      SNR_HOST_RTSP_PORT: "${SNR_HOST_RTSP_PORT:-18554}"

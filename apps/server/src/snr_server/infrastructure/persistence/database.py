@@ -65,13 +65,19 @@ class Store:
             db.executescript(SCHEMA)
             db.execute("BEGIN IMMEDIATE")
             version=db.execute("PRAGMA user_version").fetchone()[0]
-            if version>1:
+            if version>2:
                 raise sqlite3.DatabaseError("Database schema newer than this application")
             cols={row[1] for row in db.execute("PRAGMA table_info(death_note)")}
             for name in ("device_id","encryption_profile"):
                 if name not in cols:
                     db.execute("ALTER TABLE death_note ADD COLUMN "+name+" TEXT")
-            db.execute("PRAGMA user_version=1")
+            if version < 2:
+                db.execute("""ALTER TABLE shinigami ADD COLUMN source_type TEXT NOT NULL
+                    DEFAULT 'device' CHECK(source_type IN ('device','host'))""")
+                db.execute("""CREATE TABLE host_publisher (
+                    camera_id INTEGER PRIMARY KEY REFERENCES shinigami(id) ON DELETE CASCADE,
+                    secret_hash BLOB NOT NULL)""")
+                db.execute("PRAGMA user_version=2")
 
     def one(self, sql, params=()):
         with self.connect() as db:

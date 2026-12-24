@@ -38,7 +38,10 @@
 <input id="edit-id" type="hidden">
 <div class="fields">
 <label>Name <input id="name" maxlength="32" pattern="[a-z0-9][a-z0-9\-]{0,31}" placeholder="Automatic name"></label>
-<label>Camera device <select id="device" required></select></label>
+<label id="camera-source-field" hidden>Camera source <select id="camera-source">
+<option value="device">Docker camera device</option><option value="host">Windows host webcam</option>
+</select></label>
+<label id="camera-device-field">Camera device <select id="device" required></select></label>
 <label>Description <input id="description" maxlength="1000"></label>
 <label>Width <input id="width" type="number" min="2" max="7680" step="2" value="1280" required></label>
 <label>Height <input id="height" type="number" min="2" max="4320" step="2" value="720" required></label>

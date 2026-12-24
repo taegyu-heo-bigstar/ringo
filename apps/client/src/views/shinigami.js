@@ -1,7 +1,7 @@
 import {$,say,run,options,element,button,displayObject} from "./dom.js";
 import {api} from "../api/http-client.js";
 export function createCameras({player,showPage,history,settingsView}) {
-    let cameras=[], protocols=[];
+    let cameras=[], protocols=[], hostIngress=false;
 function renderCameras() {
     const list = $("camera-list");
     list.replaceChildren();
@@ -28,7 +28,17 @@ function renderCameras() {
                 await showPage("death-note"); $("filter-camera").value = String(c.id);
                 history.reset(); await history.refresh();
             }));
-        if (c.enabled && ["ERROR","OFFLINE"].includes(c.status)) actions.append(button("Retry", async () => {
+        if (c.source_type === "host" && hostIngress) actions.append(button("Download publisher config", async () => {
+            if (!confirm("Issue a publisher password? Any previous publisher config for this camera will stop working.")) return;
+            const data = await api("/shinigami/" + c.id + "/publish-credentials", {method:"POST"});
+            const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:"application/json"}));
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = c.name + "-publisher.json";
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }));
+        if (c.source_type !== "host" && c.enabled && ["ERROR","OFFLINE"].includes(c.status)) actions.append(button("Retry", async () => {
             await api("/shinigami/" + c.id + "/enable", {method:"POST"}); await refreshCameras();
         }));
         card.append(actions); list.append(card);
@@ -37,6 +47,7 @@ function renderCameras() {
 async function refreshCameras() {
     const [list, settings] = await Promise.all([api("/shinigami"),api("/system/protocols")]);
     cameras = list; protocols = settings.protocols;
+    hostIngress = Boolean(settings.host_rtsp_port);
     const selected = $("camera-select").value || settingsView.get().camera;
     options($("camera-select"), cameras.filter(c => c.enabled).map(c => [c.id,c.name + " (" + c.status + ")"]),selected,"Select camera");
     options($("protocol-select"),protocols.map(p => [p,p]),$("protocol-select").value || settingsView.get().protocol);
@@ -47,13 +58,17 @@ async function refreshCameras() {
     renderCameras();
 }
 async function openForm(c = null) {
-    const devices = await api("/devices/cameras");
+    const devices = c?.source_type === "host" ? [] : await api("/devices/cameras");
     const items = devices.map(d => [d.identifier,d.label + " (" + d.kind + ")"]);
-    if (c && !devices.some(d => d.identifier === c.device_identifier))
+    if (c && c.source_type !== "host" && !devices.some(d => d.identifier === c.device_identifier))
         items.push([c.device_identifier,c.device_identifier + " (unavailable)"]);
     options($("device"),items,c?.device_identifier,"Select device");
     $("camera-form").reset();
-    if (c) $("device").value = c.device_identifier;
+    if (c && c.source_type !== "host") $("device").value = c.device_identifier;
+    $("camera-source-field").hidden = !hostIngress && c?.source_type !== "host";
+    $("camera-source").value = c?.source_type ?? "device";
+    $("camera-source").disabled = Boolean(c);
+    showDeviceField();
     $("edit-id").value = c?.id ?? "";
     $("name").value = c?.name ?? "";
     $("description").value = c?.description ?? "";
@@ -68,6 +83,12 @@ async function openForm(c = null) {
     $("camera-form").hidden = false;
     $("camera-form").scrollIntoView({block:"nearest"});
 }
+function showDeviceField() {
+    const host = $("camera-source").value === "host";
+    $("camera-device-field").hidden = host;
+    $("device").required = !host;
+}
+$("camera-source").onchange = showDeviceField;
 $("refresh-cameras").onclick = run(refreshCameras);
 $("new-camera").onclick = run(()=>openForm());
 $("cancel-camera").onclick = ()=>{ $("camera-form").hidden = true; };
@@ -75,11 +96,13 @@ $("camera-form").onsubmit = run(async event => {
     event.preventDefault();
     const id = $("edit-id").value;
     const payload = {
-        name:$("name").value.trim() || null, device_identifier:$("device").value,
+        name:$("name").value.trim() || null,
         description:$("description").value || null, width:Number($("width").value),height:Number($("height").value),
         fps:Number($("fps").value),codec:"h264",bitrate_kbps:$("bitrate").value?Number($("bitrate").value):null,
         gop_size:$("gop").value?Number($("gop").value):null,enabled:$("enabled").checked
     };
+    if (!id) payload.source_type = $("camera-source").value;
+    if ($("camera-source").value === "device") payload.device_identifier = $("device").value;
     if (id && !confirm("Save changes? Stream settings may interrupt playback.")) return;
     $("save-camera").disabled = true;
     try {

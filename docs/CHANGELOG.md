@@ -1,4 +1,8 @@
 # Changelog
+## 0.0.3
+- Add an opt-in Windows webcam publisher with DirectShow capture, per-camera RTSP credentials, and automatic reconnection.
+- Preserve the gateway URL when MediaMTX redirects LL-HLS requests.
+
 ## 0.0.2
 - Rename the application header and browser title to Ringo.
 - Clarify camera and playback history labels and move Device Key into Settings.

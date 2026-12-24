@@ -80,7 +80,7 @@ def create_app(settings=None, capture=None):
                 faults.close()
                 raise
         store.finish_open("HOST_RESTART")
-        for row in store.all("SELECT * FROM shinigami WHERE enabled=1"):
+        for row in store.all("SELECT * FROM shinigami WHERE enabled=1 AND source_type='device'"):
             await asyncio.to_thread(capture.start, row)
         task = asyncio.create_task(expiration_loop())
         stop = asyncio.Event()

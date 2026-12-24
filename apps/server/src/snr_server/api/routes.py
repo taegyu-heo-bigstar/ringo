@@ -4,7 +4,7 @@ from fastapi import APIRouter, Query, Request, Response
 from urllib.parse import urlsplit
 import re
 from ..domain.errors import fail
-from ..domain.schemas import ClientFaultInput
+from ..domain.schemas import ClientFaultInput, MediaAuthInput
 from ..infrastructure.faults import CLIENT_CODES
 
 def camera_router(cameras):
@@ -17,10 +17,17 @@ def camera_router(cameras):
     router.add_api_route("/api/v1/shinigami/{cid}/disable", cameras.disable, methods=["POST"])
     router.add_api_route("/api/v1/shinigami/{cid}/status", cameras.status, methods=["GET"])
     router.add_api_route("/api/v1/shinigami/{cid}/endpoints", cameras.endpoints, methods=["GET"])
+    router.add_api_route("/api/v1/shinigami/{cid}/publish-credentials", cameras.publish_credentials, methods=["POST"])
+
+    @router.post("/internal/rtsp-auth", include_in_schema=False)
+    def rtsp_auth(body: MediaAuthInput):
+        return Response(status_code=204 if cameras.authorize_rtsp(body) else 403)
+
     return router
 
 def session_router(sessions):
     router = APIRouter()
+
     router.add_api_route("/api/v1/sessions", sessions.create_session, methods=["POST"], status_code=201)
     router.add_api_route("/api/v1/sessions/{sid}/heartbeat", sessions.heartbeat, methods=["POST"])
     router.add_api_route("/api/v1/sessions/{sid}/close", sessions.close, methods=["POST"])
@@ -96,6 +103,7 @@ def system_router(store, capture, settings, supervisor, faults, protocols, camer
 
     @router.get("/api/v1/system/protocols")
     def supported_protocols():
-        return {"protocols": protocols, "heartbeat_seconds": settings.heartbeat_seconds}
+        return {"protocols": protocols, "heartbeat_seconds": settings.heartbeat_seconds,
+                "host_rtsp_port": settings.host_rtsp_port}
 
     return router

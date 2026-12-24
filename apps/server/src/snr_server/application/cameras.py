@@ -1,6 +1,10 @@
 import logging
 import sqlite3
 import uuid
+import hashlib
+import hmac
+import secrets
+import re
 from datetime import datetime, timedelta, timezone
 from fastapi import Query, Request
 from pydantic import ValidationError
@@ -31,7 +35,15 @@ def camera_service(store, capture, settings, supervisor, control_lock):
 
     def summon(body: CameraInput):
         with control_lock:
-            dev = device(body.device_identifier)
+            if body.source_type == "host":
+                if not settings.host_rtsp_port:
+                    fail(409, "Windows host camera ingress is disabled")
+                if body.device_identifier is not None:
+                    fail(422, "Select the Windows device in the host publisher")
+                identifier, path = "host:" + uuid.uuid4().hex, None
+            else:
+                identifier = body.device_identifier
+                path = device(identifier)["path"]
             try:
                 with store.connect() as db:
                     db.execute("BEGIN IMMEDIATE")
@@ -41,17 +53,17 @@ def camera_service(store, capture, settings, supervisor, control_lock):
                     now = utcnow()
                     cur = db.execute("""INSERT INTO shinigami
                         (name,device_identifier,device_path,stream_path,description,width,height,
-                         fps,codec,bitrate_kbps,gop_size,enabled,created_at,updated_at)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                        (data["name"],data["device_identifier"],dev["path"],"pending-"+uuid.uuid4().hex,
+                         fps,codec,bitrate_kbps,gop_size,enabled,created_at,updated_at,source_type)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        (data["name"],identifier,path,"pending-"+uuid.uuid4().hex,
                          data["description"],data["width"],data["height"],data["fps"],data["codec"],
-                         data["bitrate_kbps"],data["gop_size"],int(data["enabled"]),now,now))
+                         data["bitrate_kbps"],data["gop_size"],int(data["enabled"]),now,now,body.source_type))
                     cid = cur.lastrowid
                     db.execute("UPDATE shinigami SET stream_path=? WHERE id=?", (f"live/camera-{cid}",cid))
             except sqlite3.IntegrityError:
                 fail(409, "Camera name or device already registered")
             row = camera(cid)
-            if row["enabled"]:
+            if row["enabled"] and row["source_type"] == "device":
                 capture.start(row)
             return camera_view(row)
 
@@ -68,11 +80,13 @@ def camera_service(store, capture, settings, supervisor, control_lock):
             if values["name"] is None:
                 fail(422, "Name is required")
             try:
-                new = CameraInput.model_validate(values).model_dump()
+                new = CameraInput.model_validate({**values, "source_type": old["source_type"]}).model_dump()
             except ValidationError:
                 fail(422, "Invalid camera settings")
             path = old["device_path"]
             if new["device_identifier"] != old["device_identifier"]:
+                if old["source_type"] == "host":
+                    fail(422, "Select the Windows device in the host publisher")
                 path = device(new["device_identifier"])["path"]
             changed = any(new[k] != old[k] for k in STREAM_FIELDS)
             try:
@@ -88,7 +102,10 @@ def camera_service(store, capture, settings, supervisor, control_lock):
             if changed:
                 supervisor.reset(cid)
                 store.finish_open("CAMERA_CONFIG_CHANGED", camera_id=cid)
-                if row["enabled"]:
+                if row["source_type"] == "host":
+                    if old["enabled"] and not row["enabled"]:
+                        capture.disconnect_publisher(row)
+                elif row["enabled"]:
                     capture.start(row)
                 else:
                     capture.stop(cid)
@@ -101,7 +118,7 @@ def camera_service(store, capture, settings, supervisor, control_lock):
         with control_lock:
             supervisor.reset(cid)
             result = update_camera(cid, {"enabled": True})
-            if result["status"] in {"ERROR", "OFFLINE"}:
+            if result["source_type"] == "device" and result["status"] in {"ERROR", "OFFLINE"}:
                 capture.start(camera(cid))
                 result = camera_view(camera(cid))
             return result
@@ -111,6 +128,41 @@ def camera_service(store, capture, settings, supervisor, control_lock):
 
     def status(cid: int):
         return {"id": cid, "status": capture.status(camera(cid))}
+
+    def publish_credentials(cid: int):
+        with control_lock:
+            row = camera(cid)
+            if not settings.host_rtsp_port or row["source_type"] != "host":
+                fail(409, "Windows host camera ingress is unavailable for this camera")
+            password = secrets.token_urlsafe(32)
+            store.execute("""INSERT INTO host_publisher(camera_id,secret_hash) VALUES (?,?)
+                ON CONFLICT(camera_id) DO UPDATE SET secret_hash=excluded.secret_hash""",
+                (cid, hashlib.sha256(password.encode()).digest()))
+            capture.disconnect_publisher(row)
+            return {"username": f"camera-{cid}", "password": password,
+                    "port": settings.host_rtsp_port, "path": row["stream_path"],
+                    **{key: row[key] for key in ("width", "height", "fps", "bitrate_kbps", "gop_size")}}
+
+    def authorize_rtsp(body):
+        if not settings.host_rtsp_port:
+            return False
+        local = body.ip in {"127.0.0.1", "::1"}
+        match = re.fullmatch(r"live/camera-([1-9][0-9]{0,18})", body.path)
+        if not match or int(match[1]) > 2**63 - 1:
+            return False
+        if body.action == "read":
+            # HLS is fetched on namespace loopback by the authenticated gateway.
+            return local and body.protocol in {"rtsp", "hls"}
+        if body.action != "publish" or body.protocol != "rtsp":
+            return False
+        row = store.one("""SELECT source_type, enabled, secret_hash FROM shinigami
+            LEFT JOIN host_publisher ON camera_id=id WHERE stream_path=?""", (body.path,))
+        if not row or not row["enabled"]:
+            return False
+        if row["source_type"] == "device":
+            return local
+        return (body.user == f"camera-{match[1]}" and row["secret_hash"] is not None
+                and hmac.compare_digest(row["secret_hash"], hashlib.sha256(body.password.encode()).digest()))
 
     def endpoints(cid: int):
         row = camera(cid)
@@ -126,4 +178,5 @@ def camera_service(store, capture, settings, supervisor, control_lock):
 
     return SimpleNamespace(camera=camera, device=device, camera_view=camera_view,
         list_shinigami=list_shinigami, summon=summon, detail=detail, patch=patch,
-        enable=enable, disable=disable, status=status, endpoints=endpoints)
+        enable=enable, disable=disable, status=status, endpoints=endpoints,
+        publish_credentials=publish_credentials, authorize_rtsp=authorize_rtsp)

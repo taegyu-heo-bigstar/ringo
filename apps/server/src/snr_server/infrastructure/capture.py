@@ -8,7 +8,11 @@ import threading
 import time
 import urllib.request
 import json
+import uuid
+import logging
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 def list_devices(ffmpeg="ffmpeg", allow_test=False):
     devices = []
@@ -25,7 +29,8 @@ def list_devices(ffmpeg="ffmpeg", allow_test=False):
         try:
             result = subprocess.run([ffmpeg, "-hide_banner", "-list_devices", "true",
                                      "-f", "dshow", "-i", "dummy"],
-                                    capture_output=True, text=True, errors="replace", timeout=8)
+                                    capture_output=True, text=True, errors="replace", timeout=8,
+                                    creationflags=subprocess.CREATE_NO_WINDOW)
             name = None
             for line in result.stderr.splitlines():
                 match = re.search(r'"([^"]+)"\s+\(video\)', line)
@@ -47,7 +52,7 @@ def list_devices(ffmpeg="ffmpeg", allow_test=False):
                         "label": "FFmpeg synthetic test pattern", "kind": "lavfi"})
     return devices
 
-def build_command(ffmpeg, camera, device):
+def build_command(ffmpeg, camera, device, rtsp_url=None):
     width, height, fps = camera["width"], camera["height"], camera["fps"]
     size = f"{width}x{height}"
     args = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "warning",
@@ -70,7 +75,7 @@ def build_command(ffmpeg, camera, device):
         rate = str(camera["bitrate_kbps"]) + "k"
         args += ["-b:v", rate, "-maxrate", rate, "-bufsize", rate]
     args += ["-f", "rtsp", "-rtsp_transport", "tcp",
-             "rtsp://127.0.0.1:8554/" + camera["stream_path"]]
+             rtsp_url or "rtsp://127.0.0.1:8554/" + camera["stream_path"]]
     return args
 
 class CaptureManager:
@@ -92,7 +97,7 @@ class CaptureManager:
         with self.lock:
             self.stop(cid)
             self.errors.pop(cid, None)
-            if not camera["enabled"]:
+            if not camera["enabled"] or camera.get("source_type") == "host":
                 return
             device = next((d for d in self.devices()
                            if d["identifier"] == camera["device_identifier"]), None)
@@ -162,6 +167,13 @@ class CaptureManager:
         with self.lock:
             if not camera["enabled"]:
                 return "DISABLED", None
+            if camera.get("source_type") == "host":
+                if paths is None:
+                    return "UNKNOWN", None
+                path = paths.get(camera["stream_path"], {})
+                if path.get("ready") and "H264" in (path.get("tracks") or []):
+                    return "ONLINE", None
+                return "OFFLINE", "STR_NOT_READY"
             if cid in self.errors:
                 return "ERROR", self.errors[cid]
             p = self.processes.get(cid)
@@ -185,3 +197,17 @@ class CaptureManager:
         if paths is None:
             paths = self.paths()
         return self.inspect(camera, paths)[0]
+
+    def disconnect_publisher(self, camera):
+        path = (self.paths() or {}).get(camera["stream_path"], {})
+        source = path.get("source") or {}
+        if source.get("type") != "rtspSession":
+            return
+        try:
+            session_id = uuid.UUID(source["id"])
+            request = urllib.request.Request(
+                f"http://127.0.0.1:9997/v3/rtsp/sessions/kick/{session_id}", method="POST")
+            with urllib.request.urlopen(request, timeout=2):
+                pass
+        except (OSError, ValueError, KeyError):
+            logger.warning("Could not disconnect RTSP publisher for camera %s", camera["id"])

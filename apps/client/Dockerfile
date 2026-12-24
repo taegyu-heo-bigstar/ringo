@@ -6,7 +6,7 @@ RUN npm install --omit=dev --no-audit --no-fund
 
 FROM python:3.12-slim-bookworm AS assets
 WORKDIR /build
-ARG PROJECT_VERSION=0.0.2
+ARG PROJECT_VERSION=0.0.3
 ARG VCS_REVISION=
 ARG VCS_DIRTY=unknown
 COPY VERSION ./
@@ -21,7 +21,7 @@ RUN python3 scripts/version_build.py gateway "$PROJECT_VERSION" "$VCS_REVISION" 
 
 FROM nginx:1.28-alpine
 
-ARG PROJECT_VERSION=0.0.2
+ARG PROJECT_VERSION=0.0.3
 ARG VCS_REVISION=
 ARG VCS_DIRTY=unknown
 LABEL org.opencontainers.image.version="${PROJECT_VERSION}" \
