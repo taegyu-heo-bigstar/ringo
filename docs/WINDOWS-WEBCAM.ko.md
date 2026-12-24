@@ -44,5 +44,9 @@ python deployment/windows/webcam.py --list
 ## 테스트와 복구
 
 - 격리된 로컬 Compose 스택에서 `tests/integration/host_camera_smoke.py`를 실행하면 잘못된 비밀번호와 경로 거부, HLS 프레임 디코딩, 키 재발급, 접속 복구 및 카메라 비활성화를 확인한다. 합성 영상 테스트 전용 스택에서만 `SNR_ENABLE_TEST_SOURCE=1`을 사용한다.
-- 실제 연결 검증은 Windows 카메라 송출 중 모바일 브라우저에서 영상을 재생하고, USB 분리 후 `OFFLINE`과 재연결 후 `ONLINE` 및 새 HLS 프레임을 확인한다. 내장 웹캠은 Windows 장치 비활성화·재활성화로 장치 재인식 동작을 따로 검증할 수 있다.
 - Windows 송출을 중지하고 기본 Compose 구성으로 돌아가면 RTSP 호스트 포트가 닫힌다. 구버전 서버로 내리기 전에는 새 SQLite 파일을 별도로 보관하고, 마이그레이션 전에 만든 SQLite 백업을 사용한다.
+
+## 남은 검증
+
+- [ ] 모바일 실기기 재생. Tailscale에 등록된 휴대폰에서 Ringo를 열고 **Monitor → windows-webcam → Play**로 영상이 움직이는지 확인한다. 게이트웨이에서도 모바일의 HLS 영상 세그먼트 응답이 HTTP 200인지 확인한다.
+- [ ] 실제 USB 재연결. 외부 USB 웹캠을 분리해 `OFFLINE`을 확인하고, 같은 포트에 다시 연결해 송출기를 수동으로 재시작하지 않아도 `ONLINE`으로 돌아오고 새 영상이 재생되는지 확인한다. 현재 테스트 PC의 내장 웹캠에서는 관리자 권한으로 해당 장치만 비활성화·재활성화해 Windows 장치 재인식과 송출 복구를 따로 검증할 수 있다.
