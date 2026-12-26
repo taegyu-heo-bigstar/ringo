@@ -63,10 +63,12 @@
 
 ### 1.3 제어와 실제 영상 요청에 같은 정책 적용 · A2
 
-- [ ] [카메라·이력 API](../apps/server/src/snr_server/api/routes.py), [세션 처리](../apps/server/src/snr_server/application/sessions.py), [암호화 미디어](../apps/server/src/snr_server/api/crypto_routes.py)에 공통 인가 함수를 적용한다. 목록·상세·엔드포인트·이력·진단에서도 허용하지 않은 카메라의 이름과 식별자를 제외한다.
-- [ ] 일반 HLS 요청을 확인하는 `/internal/access`와 암호화 HLS의 `/streams/secure/`를 각각 검사한다. 재생목록, 초기화 파일, 세그먼트 요청까지 검사하고 장시간 조회 후에는 응답 직전 철회·비활성화 상태를 재확인한다.
-- [ ] 현재 OFF에는 기기 세션이 없다. 평가 대상인 기기 제한 구성에서는 OFF 재생을 차단한다. 기존 OFF는 격리된 호환성 시험으로 유지한다. 향후 기기 인증을 별도로 구현하기 전에는 소유자 로그인만으로 단말을 구분하지 않는다.
-- [ ] [카메라 화면](../apps/client/src/views/shinigami.js)과 [앱 초기화](../apps/client/src/app.js)에 권한을 반영한다. 화면에서 숨긴 동작도 서버에서 거부해야 한다. 공개 API가 바뀌면 [API 계약](../contracts/api-routes.json)과 시험을 함께 갱신한다.
+[1.3 시험 기록](TEST-REPORT.md#003-보안-강화-13) · `46f8931`에서 구현과 격리 검증 완료. 실제 배포 경로와 실기기 인수는 1.1과 1.4에서 추적한다.
+
+- [x] [카메라·이력 API](../apps/server/src/snr_server/api/routes.py), [세션 처리](../apps/server/src/snr_server/application/sessions.py), [암호화 미디어](../apps/server/src/snr_server/api/crypto_routes.py)에 공통 인가 함수를 적용한다. 목록·상세·엔드포인트·이력·진단에서도 허용하지 않은 카메라의 이름과 식별자를 제외한다.
+- [x] 일반 HLS 요청을 확인하는 `/internal/access`와 암호화 HLS의 `/streams/secure/`를 각각 검사한다. 재생목록, 초기화 파일, 세그먼트 요청까지 검사하고 장시간 조회 후에는 응답 직전 철회·비활성화 상태를 재확인한다.
+- [x] 현재 OFF에는 기기 세션이 없다. 평가 대상인 기기 제한 구성에서는 OFF 재생을 차단한다. 기존 OFF는 격리된 호환성 시험으로 유지한다. 향후 기기 인증을 별도로 구현하기 전에는 소유자 로그인만으로 단말을 구분하지 않는다.
+- [x] [카메라 화면](../apps/client/src/views/shinigami.js)과 [앱 초기화](../apps/client/src/app.js)에 권한을 반영한다. 화면에서 숨긴 동작도 서버에서 거부해야 한다. 공개 API가 바뀌면 [API 계약](../contracts/api-routes.json)과 시험을 함께 갱신한다.
 
 ### 1.4 분실 단말 철회와 단계 인수 · A3
 
