@@ -1,5 +1,28 @@
 # Ringo test report
 
+## 0.0.3 보안 강화 1.1
+
+[순차 작업서](ringo-security-work-plan.ko.md#11-신원-전달-경로-제한--a1) · [인수 시험](TEST-PLAN.md) · 2026-12-26 UTC · Codex
+
+**구현 및 격리 시험 완료, 원격 인수 대기**　기준 `0c441c8`의 준비 커밋 `fdf33fb`, `8050c94`에 1.1을 적용했다. 아래 결과는 로컬 `dev`의 `5ca26e5671d0ea3f78b95419c18efba12c83c1ff`에 해당한다. 준비 시험과 같은 Debian 13 x86-64 환경에서 임시 DB, 합성 영상, 시험 전용 자격과 루프백만 사용했다.
+
+| 단계·작업 번호 | 커밋·환경·대상 | 기대 결과 | 실제 결과와 증적 링크 | 판정·잔여 위험 | 확인자·일자 |
+|---|---|---|---|---|---|
+| 1.1 · 공통 | `5ca26e5` · Python 3.12.16 | 자동 시험과 빌드 성공 | [서버](../apps/server/tests/) 41건, [클라이언트](../apps/client/tests/) 6건, [Watari](../tests/test_watari_config.py) 2건 통과. 버전 동기화, Python 컴파일, 클라이언트 빌드, JS 구문, OpenAPI 내보내기와 Compose 설정 검사 통과 | 통과 · 기존 AnyIO 사용 중단 경고 1건 | Codex · 12-26 |
+| 1.1 · A1 · AT-005 일부 | `5ca26e5` · Nginx 1.26.3, Uvicorn 0.34.2 | TCP 신원 주장 무시, 직접 요청 거부 | [로컬 Nginx](../infrastructure/nginx/nginx.conf)를 거쳐 모의 수신기에서 루트·상태·암호화 미디어 요청을 관찰했다. 외부 신원 및 전달 IP 제거, URI 재생성, Origin과 필요한 기기 세션 전달 확인. 원격 모드 Uvicorn을 시험용 루프백 TCP로 띄워 올바른 소유자·Origin으로 상태, 카메라 목록, 내부 접근 검사, 암호화 정책을 직접 요청해 모두 403 확인 | 통과 · 원격 허용 경로는 아래에서 별도 판정 | Codex · 12-26 |
+| 1.1 · A1 | `5ca26e5` · FastAPI, 기동 및 상태 검사 | 소유자·Origin·기기 검증 유지, 등록과 송출 예외 분리 | [미들웨어 시험](../apps/server/tests/test_security.py)에서 중복 헤더, 메서드·경로 변경, 잘못된 원점, 미등록 및 철회 단말 거부와 승인 세션 성공 확인. [진입점 시험](../apps/server/tests/test_entrypoint.py)에서 원격 상태 검사 실패 시 TCP 재시도 없음 확인 | 통과 · Unix 소켓의 ASGI 주소와 상태 검사 연결은 모의 환경 | Codex · 12-26 |
+| 1.1 · AT-003·008·009·012 | `5ca26e5` · 네이티브, Chromium 156 | OFF 및 REQUIRED 재생 유지 | [OFF](../tests/integration/smoke.py)에서 Summon → Monitor → Play 640×360 디코딩과 재시작 후 카메라·종료 이력 확인. [REQUIRED](../tests/integration/crypto_smoke.py)에서 등록·승인·인증·암호화 재생, 재생목록·초기화 파일·세그먼트, 일반 경로·재전송·철회 후 접근 거부 확인 | 통과 · 로컬 개발 모드, 승인에 시험용 KeyStore 사용 | Codex · 12-26 |
+| 1.1 · 송출 및 분석 | `5ca26e5` · MediaMTX 1.22.1, FFmpeg 7.1.6 | 송출 전용 인증과 읽기 경로 제한 | [호스트 시험](../tests/integration/host_camera_smoke.py)에서 루프백 8001의 POST 인증, 잘못된 자격·경로 거부, 디코딩, 교체·재연결·비활성화 확인. 별도 [관리형 구성](../scripts/make-watari-mediamtx-config.py)에서 두 경로 송출 중 [Misa](https://github.com/taegyu-heo-bigstar/misa/tree/5712fa3b5de5c20ce10323c6370bb9fbd3ac6978) 연결 검사로 잘못된 비밀번호와 2번 경로는 400, 1번은 200과 640×360 첫 프레임 확인 | 통과 · Linux 합성 송출과 별도 루프백 주소 사용 | Codex · 12-26 |
+| 1.1 · A1 · AT-015 일부 | `5ca26e5` · Compose 5.8.1 | 게시 주소와 내부 리스너 분리 | [기본](../compose.yaml)·카메라·호스트·[Watari](../compose.watari.yaml)·Watari와 탐색·호스트와 Watari 조합 6종의 렌더링 결과 확인. 호스트에는 루프백만 매핑하고 MediaMTX에 소켓을 공유하지 않는다. [게이트웨이](../infrastructure/nginx/gateway.sh)가 Watari와 개발 모드 또는 호스트 송출의 병용을 거부했다 | 통과 · 설정과 시작 조건만 확인 | Codex · 12-26 |
+| 1.1 · A1 · 원격 수신 | `5ca26e5` · Nginx 설정 시험 | 원격 Unix 소켓 생성과 상태 검사 성공 | 임시 경로에서 두 로컬 설정의 `nginx -t` 성공. 원격 [Docker](../infrastructure/nginx/nginx.docker.conf)·[네이티브](../infrastructure/nginx/nginx.serve.conf) 설정은 모두 구문 확인 뒤 Unix 소켓 생성 시 `Operation not permitted`로 종료 | 실패 · 현재 실행 환경에서 소켓을 열 수 없어 실제 연결 미검증 | Codex · 12-26 |
+| 1.1 · AT-004·005·015 | `5ca26e5` · Linux Docker, Tailnet | 전용 소켓에서만 로그인 허용, 분석망의 관리 HTTP 차단, 승인 단말 HTTPS 재생 | Docker 데몬과 시험용 Tailnet 단말이 없어 [추가한 통합 시험](../tests/integration/identity_smoke.py) 및 실기기 인수 대기. 워크플로 YAML과 실행 스크립트 구문 확인 | 미실시 · CI 미실행, 실제 브리지·Serve·PC·모바일·Windows USB 미검증 | Codex · 12-26 |
+
+**1.1 재검증 순서**
+
+1. Unix 소켓을 지원하는 격리된 Linux Docker 호스트에서 [통합 CI](../.github/workflows/integration-ci.yml)의 전용 수신·Watari 시험을 실행한다. 실제 소켓 권한, 정상 상태, 소유자 허용, 위조 신원·다른 원점·미인증 기기 거부를 확인한다. 분석망 시험 컨테이너에서 RTSP 8554에 연결하고 8080·8000·8001·8888·9997 직접 연결이 모두 거부되는지 기록한다.
+2. [네이티브 절차](guides/native.ko.md)에서도 원격 설정과 두 소켓을 검사한다. [운영 절차](guides/operation.ko.md)에 따라 시험용 Serve와 승인·미승인 단말, LAN에서 AT-004·005·015를 확인한다. 검증 실패 시 원격 경로를 닫아 두고 TCP로 대체하지 않는다.
+3. 증적을 추가해 1.1을 판정한 뒤 1.2로 진행한다. 운영 볼륨이나 실영상은 시험에 사용하지 않는다.
+
 ## 0.0.3 보안 강화 준비
 
 [순차 작업서](ringo-security-work-plan.ko.md) · [인수 시험](TEST-PLAN.md) · 2026-12-26 05:40–05:50 UTC · Codex
@@ -19,7 +42,7 @@
 | 준비 · AT-012 | `0c441c8` · REQUIRED | 암호화 재생 성공, 일반 경로·재전송·철회 후 접근 거부 | [암호화 시험](../tests/integration/crypto_smoke.py)에서 재생목록·초기화 파일·세그먼트, 거부 응답, Chromium 등록·인증·영상 디코딩 확인 | 통과 · 로컬 합성 프로필 | Codex · 12-26 |
 | 준비 · Windows 송출 수신 | `0c441c8` · 호스트 송출 전용 | 자격과 경로 제한, 디코딩, 교체·비활성화 반영 | [호스트 시험](../tests/integration/host_camera_smoke.py)에서 FFmpeg 합성 송출, 잘못된 자격·경로 거부, HLS 디코딩, 구 연결 종료, 재연결 및 비활성화 확인 | 통과 · Linux에서 수신 경로 검증. Windows DirectShow·USB는 미실시 | Codex · 12-26 |
 | 준비 · Watari·Misa | `0c441c8` · [Misa `5712fa3`](https://github.com/taegyu-heo-bigstar/misa/tree/5712fa3b5de5c20ce10323c6370bb9fbd3ac6978) | 두 경로 송출 중 지정 경로만 읽기 허용 | [관리형 설정](../scripts/make-watari-mediamtx-config.py)으로 Misa GUI 연결 검사. 잘못된 비밀번호와 2번 경로는 Misa API 400, 1번은 200 및 640×360 첫 프레임. 기본 탐색 꺼짐 확인 | 통과 · 루프백에서 별도 수신 주소 사용. 사설 브리지와 UDP 탐색 실동작은 미실시 | Codex · 12-26 |
-| 1단계 | 1.1~1.4 | 권한표·복구·철회 검증 | 대기 | 미실시 | — |
+| 1단계 | 1.1~1.4 | 권한표·복구·철회 검증 | [1.1 구현과 격리 시험](#003-보안-강화-11) 기록. 전용 소켓과 원격 인수 대기 | 1.2~1.4 미실시 | Codex · 12-26 |
 | 2단계 | 2.1~2.4 | 키 분리·교체·이전 백업 복원 검증 | 1단계 인수 후 진행 | 미실시 | — |
 | 3단계 | 3.1~3.5 | 기밀성 경계와 실제 단말 검증 | 2단계 인수 후 진행 | 미실시 | — |
 

@@ -39,6 +39,8 @@
 
 ### 1.1 신원 전달 경로 제한 · A1
 
+[1.1 시험 기록](TEST-REPORT.md#003-보안-강화-11) · 2026-12-26 · `5ca26e5`에서 구현과 격리 회귀 시험을 마쳤다. 원격 Nginx의 Unix 소켓 생성이 실행 환경에서 거부됐다. 전용 소켓, 분석망 차단, 실제 Serve와 승인·미승인 단말을 재검증할 때까지 완료 표시와 1.2 착수를 보류한다.
+
 - [ ] [Docker Nginx](../infrastructure/nginx/nginx.docker.conf)와 [네이티브 Nginx](../infrastructure/nginx/nginx.conf)에서 외부 신원 헤더를 신뢰할 수 있는 지점을 명시한다. 인증 프록시가 클라이언트가 보낸 신원 값을 제거하고 검증된 값만 전달하도록 한다.
 - [ ] [기본 Compose](../compose.yaml)와 [Watari 구성](../compose.watari.yaml)의 HTTP 수신 경로를 점검한다. 호스트 루프백 게시와 컨테이너 내부 수신을 구분한다. 인증 프록시 전용 연결을 사용하고 분석망에는 허용한 RTSP 경로만 제공한다. 구성 변경 후 [상태 검사](../deployment/docker/entrypoint.py)도 같은 신뢰 조건을 지키게 한다.
 - [ ] [인증 미들웨어](../apps/server/src/snr_server/api/security.py)에서 원격 소유자·출처 검사와 기기 인증을 유지한다. 등록 전 필수 경로와 MediaMTX 내부 송출 인증은 별도 허용 목록으로 관리한다. 공유망에서 관리 HTTP와 내부 API에 직접 접근할 수 없도록 한다. 기기 승인 도구는 호스트 로컬에만 둔다.
