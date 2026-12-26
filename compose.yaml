@@ -1,13 +1,19 @@
 name: shinigami-no-ringo
 
 services:
-  # Owns the shared network namespace. Only its HTTP gateway is published.
+  # The host loopback mapping is active only with the local development listener.
+  # Remote mode has no TCP gateway listener, even inside this namespace.
   gateway:
     build:
       context: .
       dockerfile: apps/client/Dockerfile
     ports:
       - "127.0.0.1:8080:8080"
+    environment:
+      SNR_LOCAL_DEV: "${SNR_LOCAL_DEV:-0}"
+    volumes:
+      - ${SNR_SERVE_DIR:-./runtime/serve}:/run/ringo-serve
+      - snr-api:/run/ringo-api:ro
     networks:
       - snr
     restart: unless-stopped
@@ -66,6 +72,9 @@ services:
     volumes:
       - snr-runtime:/app/runtime
       - snr-keys:/app/keys
+      - snr-api:/run/ringo-api
+      # The health probe uses the same private ingress as Serve.
+      - ${SNR_SERVE_DIR:-./runtime/serve}:/run/ringo-serve:ro
     init: true
     restart: unless-stopped
     stop_grace_period: 20s
@@ -99,3 +108,4 @@ networks:
 volumes:
   snr-runtime:
   snr-keys:
+  snr-api:

@@ -23,7 +23,7 @@ class FakeCapture:
 @pytest.fixture
 def client(tmp_path):
     app = create_app(Settings(db_path=tmp_path/"test.db", log_dir=tmp_path, local_dev=True), FakeCapture())
-    with TestClient(app) as c:
+    with TestClient(app, client=("127.0.0.1", 50000)) as c:
         yield c
 
 def summon(client, **extra):
@@ -67,9 +67,9 @@ def test_reject_invalid_input_and_origin(client):
     assert client.post("/api/v1/shinigami",json={"device_identifier":"testsrc2","name":"bad/name"}).status_code==422
     assert client.post("/api/v1/shinigami",json={"device_identifier":"testsrc2"},headers={"Origin":"https://foreign.invalid"}).status_code==403
 
-def test_production_identity(tmp_path):
+def test_production_identity(tmp_path, uds_client):
     cfg=Settings(db_path=tmp_path/"test.db",log_dir=tmp_path,owner_login="owner@example.invalid",public_origin="https://host.example.invalid")
-    with TestClient(create_app(cfg,FakeCapture())) as c:
+    with uds_client(create_app(cfg,FakeCapture())) as c:
         assert c.get("/api/v1/health").status_code==403
         assert c.get("/api/v1/health",headers={"x-snr-user":"wrong@example.invalid"}).status_code==403
         assert c.get("/api/v1/health",headers={"x-snr-user":cfg.owner_login}).status_code==200

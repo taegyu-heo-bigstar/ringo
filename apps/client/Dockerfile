@@ -33,6 +33,11 @@ LABEL org.opencontainers.image.version="${PROJECT_VERSION}" \
       io.github.taegyu-heo-bigstar.watari.contracts='{"ringo.http":"1","ringo.rtsp":"1"}' \
       io.github.taegyu-heo-bigstar.watari.dirty="${VCS_DIRTY}"
 
-COPY infrastructure/nginx/nginx.docker.conf /etc/nginx/nginx.conf
+COPY infrastructure/nginx/*.inc infrastructure/nginx/*.docker.conf /etc/nginx/
+COPY infrastructure/nginx/gateway.sh /usr/local/bin/ringo-gateway
 COPY --from=assets /build/apps/client/dist/ /usr/share/nginx/html/
-RUN nginx -t
+RUN mkdir -p /run/ringo-serve/private /run/ringo-api \
+    && chmod 0700 /run/ringo-serve/private \
+    && nginx -t -c /etc/nginx/nginx.docker.conf \
+    && nginx -t -c /etc/nginx/nginx.local.docker.conf
+ENTRYPOINT ["/bin/sh", "/usr/local/bin/ringo-gateway"]

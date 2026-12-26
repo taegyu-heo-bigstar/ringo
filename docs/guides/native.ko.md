@@ -8,7 +8,7 @@
 
 PC와 모바일에서 개인 카메라의 실시간 영상을 안전하게 확인하는 개인정보 보호 중심의 경량 자체 호스팅 시스템.
 
-**버전: 0.0.2 · 개발 프리뷰**
+**버전 0.0.3 · 개발 프리뷰**
 
 Docker Compose를 기본 배포 경로로 사용한다. 본 문서는 Windows 카메라 직접 연결 및 수동 개발을 위한 네이티브 대체 경로다. [Docker 설치 가이드](installation.ko.md)를 참조한다.
 
@@ -80,15 +80,42 @@ http://127.0.0.1:8080에 접속한다. Shinigami (Camera)의 Summon (Add Camera)
 
 **로컬 개발 인스턴스를 네트워크에 노출하거나 SNR_LOCAL_DEV=1 상태에서 Tailscale Serve를 사용하지 않는다.**
 
-## 원격 접근 (배포 체크리스트, 통합 시험 미수행)
+## Linux 원격 접근
 
-- 로컬 개발 모드 및 테스트 영상 소스를 비활성화한다. SNR_OWNER_LOGIN에 정확한 Tailscale 로그인 계정을 지정하고 SNR_PUBLIC_ORIGIN에 HTTPS Serve URL을 지정한다.
-- API, Nginx, MediaMTX의 HTTP 및 RTSP 리스너를 루프백에 유지한다. Uvicorn은 단일 워커와 --no-proxy-headers 옵션으로 실행한다. 해당 포트를 외부에 공개하지 않는다.
-- Tailscale Grants를 설정하여 승인된 기기로 접근을 제한하고 지나치게 광범위한 허용 규칙을 제거한다. IPv4/IPv6 방화벽의 외부 노출 여부를 확인한다.
-- 접근 정책을 확인한 후에만 `tailscale serve --bg http://127.0.0.1:8080`을 사용한다. Funnel은 활성화하지 않는다.
-- Nginx는 Serve의 사용자 식별 헤더를 FastAPI에 전달한다. 로컬 Host는 신뢰할 수 있다고 가정한다. 원격 배포 전에 비인가 접근 및 헤더 위조 방지 시험을 수행한다.
-- 원본 전달 IP 헤더는 기본적으로 신뢰하지 않으며, 확인할 수 없는 IP와 기기 정보는 미확인 값으로 기록한다.
-- WebRTC는 기본적으로 비활성화되어 있다. 활성화하려면 Tailnet 전용 ICE 리스너 및 주소, 방화벽, WHEP 프록시 호환성을 검증해야 한다. 기본 구성에서 네이티브 RTSP는 루프백 전용이다.
+[Serve가 Unix 소켓을 지원하는](https://github.com/tailscale/tailscale/blob/main/ipn/ipnlocal/serve.go) 전용 Linux 호스트에서 진행한다. [원격 접근 절차](operation.ko.md)에 따라 Tailnet Grants, 방화벽과 HTTPS를 확인하고 해당 Ringo 경로만 중지한다. 다른 Serve 경로는 보존한다. 로컬 개발 서버를 먼저 종료하고 Docker 배포와 경로·프로세스를 공유하지 않는다.
+
+관리자는 부팅할 때마다 신뢰할 수 있는 상위 경로 아래에 소켓 디렉터리를 만든다. 예시에서는 root 권한이 없는 전용 사용자와 그룹 `ringo`를 사용한다. 이 계정과 파일은 승인된 운영자만 관리한다. 같은 계정이나 root로 실행되는 프로세스는 두 소켓에 모두 접근할 수 있다.
+
+```bash
+sudo install -d -o root -g root -m 0711 /run/ringo-serve
+sudo install -d -o ringo -g ringo -m 0700 /run/ringo-serve/private /run/ringo-api
+```
+
+위에서 설명한 대로 MediaMTX를 루프백에서 실행한다. 준비한 저장소에서 `ringo` 계정으로 가상 환경을 활성화하고 Uvicorn을 시작한다. 로그인과 HTTPS 원점은 실제 값으로 교체한다.
+
+```bash
+export SNR_LOCAL_DEV=0 SNR_ENABLE_TEST_SOURCE=0
+export SNR_OWNER_LOGIN=your-login@example.com
+export SNR_PUBLIC_ORIGIN=https://your-host.your-tailnet.ts.net
+python -m uvicorn snr_server.main:app --app-dir apps/server/src --uds /run/ringo-api/api.sock --workers 1 --no-proxy-headers
+```
+
+같은 서비스 계정의 다른 터미널에서 원격용 Nginx 설정을 사용한다. 로컬용 `nginx.conf`는 개발용 루프백 TCP를 사용하며 신원 헤더를 인증 정보로 전달하지 않는다.
+
+```bash
+nginx -p "$PWD/" -c infrastructure/nginx/nginx.serve.conf -t
+nginx -p "$PWD/" -c infrastructure/nginx/nginx.serve.conf
+test -S /run/ringo-api/api.sock && test -S /run/ringo-serve/private/ingress.sock
+```
+
+모든 검사가 통과한 뒤에만 관리자 터미널에서 전용 소켓을 Serve에 연결한다. Unix 소켓 연결을 지원하지 않으면 원격 접근을 닫아 둔다. TCP 8080을 Serve로 공개하거나 Funnel을 켜지 않는다.
+
+```bash
+sudo tailscale serve --bg unix:/run/ringo-serve/private/ingress.sock
+tailscale serve status
+```
+
+[Serve는 클라이언트가 보낸 신원 헤더를 제거한다](https://tailscale.com/docs/features/tailscale-serve). Nginx는 전용 수신 소켓에서만 검증한 로그인 값을 받아 API 소켓으로 FastAPI에 전달한다. MediaMTX 포트는 공개하지 않는다. 승인된 단말의 HTTPS 재생을 확인하고 다른 계정, TCP 직접 요청, 위조한 신원 헤더로 접근할 수 없는지 검사한다. 실기기 인수는 대기 중이다.
 
 ## 테스트
 

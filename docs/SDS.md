@@ -240,8 +240,9 @@ PWA: manifest.json, 192×192 및 512×512 아이콘, HTTPS, standalone. 초기 S
 | 서비스 | 포트 예시 | 접근 범위 |
 |---|---|---|
 | Tailscale Serve | TCP 443 | 승인 Tailnet |
-| Nginx | TCP 8080 | 컨테이너 :8080, Host 127.0.0.1:8080만 게시 |
-| FastAPI | TCP 8000 | Loopback |
+| Nginx | 원격 전용 Unix 소켓 | 로컬 개발에서만 TCP 8080 수신 · 호스트 루프백 게시 |
+| FastAPI | 원격 전용 Unix 소켓 | 로컬 개발에서만 루프백 TCP 8000 수신 |
+| 송출 인증 | TCP 8001 | 루프백 Nginx에서 MediaMTX의 내부 인증 요청만 중계 |
 | MediaMTX RTSP | TCP 8554 | 기본 Loopback |
 | MediaMTX HLS | TCP 8888 | Loopback |
 | MediaMTX WebRTC HTTP | TCP 8889 | 기본 Compose 비활성화 |
@@ -249,7 +250,7 @@ PWA: manifest.json, 192×192 및 512×512 아이콘, HTTPS, standalone. 초기 S
 | MediaMTX Control API | TCP 9997 | Loopback |
 | SQLite | 없음 | 로컬 파일 |
 
-Compose의 FastAPI 및 MediaMTX 리스너는 공유 네임스페이스 내부 루프백이며 Host에 게시하지 않는다. 기본 프로파일은 LL-HLS/RTSP TCP 내부 발행만 활성화한다. 외부 RTSP 및 WebRTC/UDP 시험은 별도 검증된 배포 프로파일 필요. 미사용 포트 비활성화. Docker 네임스페이스 내부 및 Host 로컬 프로세스는 신뢰 경계 내에 있으며 다른 컨테이너의 네트워크 연결을 금지한다.
+원격 신원은 [Serve 전용 소켓](guides/operation.ko.md)에서 수신하며 API 전용 볼륨은 Nginx와 백엔드만 공유한다. 기본 MediaMTX 리스너는 공유 네임스페이스의 루프백에 한정한다. [Watari](WATARI-INTEGRATION.md) 전용망은 허용한 RTSP 읽기와 선택적 탐색에만 사용한다. 소켓에 접근 가능한 계정과 Docker 관리자는 신뢰 경계 안에 있다.
 
 | Nginx 경로 | 대상 |
 |---|---|
@@ -495,7 +496,7 @@ SNR-HLS-GCM-1은 OFF 기본 및 실험 opt-in REQUIRED 정책이다. Server infr
 | 소유자 | 구현과 책임 | 수명주기 |
 |---|---|---|
 | 백엔드 | [조립](../apps/server/src/snr_server/main.py), 카메라와 세션 서비스, SQLite, FFmpeg 감시 | 카메라 설정과 세션 이력을 유지한다. 재시작 시 열린 세션을 정리한다. |
-| 게이트웨이 | [Nginx](../infrastructure/nginx/nginx.docker.conf), 정적 PWA와 동일 원점 API | 호스트 루프백에 HTTP를 게시하고 원격 접속에는 Serve HTTPS를 사용한다. |
+| 게이트웨이 | [Nginx](../infrastructure/nginx/nginx.docker.conf), 정적 PWA와 동일 원점 API | 로컬 개발은 루프백 HTTP, 원격 접속은 Serve HTTPS와 전용 소켓을 사용한다. |
 | MediaMTX | 호스트 네임스페이스와 분리된 게이트웨이 네트워크에서 캡처 스트림 중계 | 기본 녹화는 꺼져 있다. 사설 RTSP 사용 시 전용 계정과 네트워크를 추가한다. |
 | 모바일 PWA | [재생 제어](../apps/client/src/controllers/player-controller.js), [세션 기록](../apps/client/src/controllers/session-controller.js) | 프레임 콜백을 지원하면 실제 콜백, 미지원이면 playing 이벤트를 기준으로 기록한다. |
 

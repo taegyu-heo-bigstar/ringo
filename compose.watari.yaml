@@ -2,6 +2,9 @@
 # The gateway owns the shared network namespace used by MediaMTX/backend.
 services:
   gateway:
+    # Refuse local HTTP on the shared analysis bridge, even if accidentally enabled.
+    environment:
+      SNR_WATARI: "1"
     labels:
       watari.managed: "true"
       watari.service_id: ${RINGO_ID:-ringo-01}
@@ -16,6 +19,8 @@ services:
     volumes:
       - ${RINGO_MANAGED_MTX_CONFIG:?generate managed config first}:/mediamtx.yml:ro
   backend:
+    environment:
+      SNR_WATARI: "1"
     restart: "no"
 networks:
   watari-media:

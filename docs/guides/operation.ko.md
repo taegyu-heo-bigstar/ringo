@@ -2,7 +2,7 @@
 
 [English](operation.en.md) | **한국어** | [설치 가이드](installation.ko.md)
 
-버전 0.0.2 / 개발 프리뷰. 실제 원격 통합 시험 및 보안 검증은 아직 수행되지 않았다. 명령은 리포지토리 루트에서 실행하며, 카메라 override를 사용한 경우 동일한 -f 옵션을 추가한다.
+버전 0.0.3 · 개발 프리뷰. 원격 실기기 인수는 대기 중이다. 저장소 루트에서 기존 프로젝트 이름과 동일한 Compose 추가 구성 옵션을 계속 사용한다.
 
 ## 1. 로컬 실행 및 종료
 
@@ -15,48 +15,44 @@ docker compose down
 
 down은 Named Volume을 보존한다. down -v는 DB 및 수집 로그 삭제를 유발한다. gateway의 네트워크 네임스페이스를 다른 서비스가 공유하므로 gateway만 단독 재생성하지 않는다. 구성 변경 및 업데이트는 전체 스택 down 후 up으로 적용한다.
 
-## 2. Tailscale 원격 접근
+## 2. Linux에서 Tailscale Serve로 원격 접속
 
-Host 및 원격 PC/모바일에 Tailscale을 설치하고 로그인한다. 동일 Tailnet의 승인된 기기만 접근하도록 Grants 및 방화벽을 설정한다. 기존에 전체 Tailnet을 허용하는 정책이 있다면 먼저 제한한다. Funnel 및 공인 포트 포워딩을 활성화하지 않는다.
+루트 권한으로 실행하는 Docker와 [Unix 소켓을 지원하는 호스트 Serve](https://github.com/tailscale/tailscale/blob/main/ipn/ipnlocal/serve.go)가 필요하다. 설치된 버전에서 `unix:` 대상을 지원하지 않으면 원격 접근을 닫아 둔다. TCP 8080을 Serve 대상으로 지정하거나 Funnel과 공인 포트 포워딩을 활성화하지 않는다. Compose는 호스트의 `127.0.0.1:8080`을 매핑하지만 웹 서버는 로컬 개발 모드에서만 이 포트를 연다. TCP 요청의 로그인 헤더는 신뢰하지 않는다.
 
-```bash
-tailscale status
-tailscale serve status
-```
-
-Tailnet의 Host DNS 이름과 HTTPS 사용 가능 여부를 확인한다. .env를 다음처럼 수정한다(값은 실제 환경으로 교체).
+1. `tailscale status`와 `tailscale serve status`를 확인한다. 모드 변경 전에 해당 Ringo 경로의 [기존 Serve 명령](https://tailscale.com/docs/reference/tailscale-cli/serve) 끝에 `off`를 붙여 그 경로만 중지한다. 다른 서비스의 설정은 보존한다. HTTPS 루트 경로는 Ringo 전용으로 확보하고 [Grants](https://tailscale.com/docs/features/access-control/grants)와 호스트 방화벽으로 승인된 단말만 허용한다.
+2. `.env`에 실제 소유자 로그인과 정확한 HTTPS 원점을 입력한다. 원격용 디렉터리는 저장소 밖에 두고 root가 소유하도록 한다. Compose는 `${SNR_SERVE_DIR:-./runtime/serve}`를 `/run/ringo-serve`에 마운트한다. 신뢰하지 않는 사용자가 이 디렉터리에 쓰거나 상위 경로를 바꿀 수 없도록 한다.
 
 ```dotenv
 SNR_LOCAL_DEV=0
 SNR_ENABLE_TEST_SOURCE=0
 SNR_OWNER_LOGIN=your-login@example.com
 SNR_PUBLIC_ORIGIN=https://your-host.your-tailnet.ts.net
+SNR_SERVE_DIR=/run/ringo-serve
 ```
 
-테스트 모드에서 전환하는 경우 기존 Serve 경로를 먼저 중단하고, Compose 전체를 재생성한 뒤 정상 상태를 확인한다.
+3. DB와 키 볼륨을 보존한 채 전체 스택을 재생성하고 두 소켓을 확인한다. `/run`은 임시 경로이므로 재부팅할 때 호스트 디렉터리를 다시 준비한다.
 
 ```bash
+sudo install -d -o root -g root -m 0700 /run/ringo-serve
+docker compose config --quiet
 docker compose down
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose ps
+sudo stat -c '%U %a %n' /run/ringo-serve /run/ringo-serve/private
+sudo test -S /run/ringo-serve/private/ingress.sock
+docker compose exec -T backend sh -c 'test -S /run/ringo-api/api.sock'
 ```
 
-Host에서 승인된 접근 정책 및 설정을 확인한 후 실행한다.
+4. 백엔드가 정상이고 두 소켓 검사가 성공하며 두 디렉터리가 모두 `root 700`일 때만 다음 명령을 실행한다. API 전용 볼륨은 게이트웨이와 백엔드만 사용한다. root, Docker 관리자와 소켓에 접근할 수 있는 프로세스는 신뢰 대상이다.
 
 ```bash
-tailscale serve --bg http://127.0.0.1:8080
+sudo tailscale serve --bg unix:/run/ringo-serve/private/ingress.sock
 tailscale serve status
 ```
 
-이미 다른 Serve 설정을 사용하는 Host라면 기존 구성에 미치는 영향을 검토한다. 원격 기기에서 SNR_PUBLIC_ORIGIN의 HTTPS URL을 열고 Monitor를 사용한다. 지원 브라우저에서는 PWA를 설치할 수 있다. 앱 설치 및 모바일 재생은 아직 실기기 검증 전이다.
+[Serve는 외부 신원 헤더를 제거](https://tailscale.com/docs/features/tailscale-serve)하고 인증한 로그인 값을 전달한다. Nginx는 전용 수신 소켓에서만 `Tailscale-User-Login`을 받아 `X-SNR-User`를 설정한다. FastAPI가 소유자, 출처 및 설정된 기기 인증을 확인한다. 기기 승인은 호스트의 비공개 터미널에서만 진행한다.
 
-- Host의 127.0.0.1:8080만 게시된다. MediaMTX API/RTSP/HLS 및 FastAPI는 공유 네임스페이스 내부의 루프백 전용이다.
-- Nginx는 Serve의 Tailscale-User-Login을 내부 X-SNR-User로 덮어써 전달한다. 인증 헤더가 없거나 계정이 일치하지 않으면 원격 모드에서 거부한다.
-- Host의 로컬 프로세스와 공유 네임스페이스의 프로세스는 신뢰 경계 안에 있다. 루프백에 직접 요청 가능한 공격자로부터 독립적인 인증을 제공하는 구성은 아니다.
-- 반드시 비인가 Tailnet 기기와 공용 LAN에서 접근 차단 여부를 확인한다. 원본 접속 IP 헤더는 기본 미사용이며, 사용자 이름이 장치 식별자라는 가정을 하지 않는다.
-- Compose 기본 구성은 LL-HLS 전용이다. HTTPS 경로에서 Apple 기기 호환성은 별도 시험한다. WebRTC 및 외부 RTSP/UDP 포트는 노출하지 않는다.
-
-Tailscale 문서: https://tailscale.com/docs/features/tailscale-serve 및 https://tailscale.com/docs/features/access-control/grants
+승인된 단말에서 `SNR_PUBLIC_ORIGIN`을 열고 Monitor 재생을 확인한다. 다른 계정, LAN 직접 접속, 위조한 신원 헤더로 접근할 수 없어야 한다. 한 항목이라도 실패하면 해당 Ringo 경로를 닫고 재검증한 뒤 다시 연다.
 
 ## 3. 로그 및 상태 확인
 
@@ -110,7 +106,7 @@ docker compose --profile test run --build --rm --no-deps test
 | 실제 Linux 카메라 | 등록 및 재생, 분리 시 오류 |
 | 세션 | 재생 시작/종료/타임아웃 및 DB 영속화 |
 | 접근 제어 | 미허가 원격 기기 및 LAN에서 접근 불가 |
-| 포트 | Host 루프백 8080 이외의 미디어/관리 포트 미게시 |
+| 포트 | 원격 모드에서 TCP 8080 및 내부 HTTP 경로 직접 접속 차단, 외부 미디어 포트 미공개 |
 | PC/모바일 | 승인된 기기에서 HTTPS 접근 및 재생 |
 | 재시작 | 데이터 유지 및 활성 카메라 재기동 |
 

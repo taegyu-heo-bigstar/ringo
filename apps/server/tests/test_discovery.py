@@ -1,7 +1,5 @@
 import json
 
-from fastapi.testclient import TestClient
-
 from snr_server import discovery as d
 from snr_server.main import create_app
 from snr_server.settings import Settings
@@ -23,12 +21,12 @@ def test_private_announcement_contract(monkeypatch):
         assert d._reply(payload, ITEM) is None
 
 
-def test_scan_requires_existing_owner(tmp_path, monkeypatch):
+def test_scan_requires_existing_owner(tmp_path, monkeypatch, uds_client):
     monkeypatch.delenv("WATARI_DISCOVERY", raising=False)
     settings = Settings(db_path=tmp_path / "db", log_dir=tmp_path / "logs",
                         owner_login="owner", public_origin="https://example.invalid")
     path = "/api/v1/system/discovery"
-    with TestClient(create_app(settings=settings)) as c:
+    with uds_client(create_app(settings=settings)) as c:
         assert c.post(path, json={}).status_code == 403
         response = c.post(path, json={}, headers={"x-snr-user": "owner"})
         assert response.json() == {"state": "disabled", "items": []}

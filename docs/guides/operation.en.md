@@ -2,7 +2,7 @@
 
 **English** | [한국어](operation.ko.md) | [Installation guide](installation.en.md)
 
-Version 0.0.2, development preview. Remote integration and security validation remain pending. Run commands from the repository root; add the same -f options if using the camera override.
+Version 0.0.3, development preview. Remote acceptance remains pending. Run from the repository root with the same project name and Compose overrides throughout.
 
 ## 1. Local lifecycle
 
@@ -15,48 +15,44 @@ docker compose down
 
 down preserves the named volume; down -v deletes the database and capture logs. The other services share the gateway network namespace. Do not recreate only the gateway; apply configuration changes and upgrades with a full down/up cycle.
 
-## 2. Tailscale remote access
+## 2. Remote access through Tailscale Serve on Linux
 
-Install and sign in to Tailscale on the Host and remote PC/mobile devices. Restrict access to approved Tailnet devices with Grants and firewall rules. Remove preexisting overly broad permissions. Do not enable Funnel or public port forwarding.
+Use rootful Docker and a host [Serve implementation with Unix socket support](https://github.com/tailscale/tailscale/blob/main/ipn/ipnlocal/serve.go). Keep remote access closed if the installed version cannot proxy to `unix:`. Never use TCP 8080 as a Serve target, enable Funnel or forward a public port. The Compose loopback mapping `127.0.0.1:8080` has a web listener only in local development. TCP clients cannot supply a trusted login.
 
-```bash
-tailscale status
-tailscale serve status
-```
-
-Confirm the Host's Tailnet DNS name and HTTPS availability. Edit .env using your actual values.
+1. Inspect `tailscale status` and `tailscale serve status`. Before changing modes, stop only the matching Ringo route by appending `off` to its [original Serve command](https://tailscale.com/docs/reference/tailscale-cli/serve). Preserve other routes. Reserve the HTTPS root for Ringo and restrict it to approved devices with [Grants](https://tailscale.com/docs/features/access-control/grants) and the host firewall.
+2. Set the exact owner login and HTTPS origin in `.env`. Use a dedicated, root-owned directory outside the checkout for remote use. Compose mounts `${SNR_SERVE_DIR:-./runtime/serve}` at `/run/ringo-serve`. No untrusted user may write to this directory or replace its parents.
 
 ```dotenv
 SNR_LOCAL_DEV=0
 SNR_ENABLE_TEST_SOURCE=0
 SNR_OWNER_LOGIN=your-login@example.com
 SNR_PUBLIC_ORIGIN=https://your-host.your-tailnet.ts.net
+SNR_SERVE_DIR=/run/ringo-serve
 ```
 
-When switching from local testing, first stop the existing Serve route, then recreate the Compose stack and check its status.
+3. Recreate the whole stack, preserving the DB and key volumes. Check both socket paths. Recreate the host directory at boot because `/run` is temporary.
 
 ```bash
+sudo install -d -o root -g root -m 0700 /run/ringo-serve
+docker compose config --quiet
 docker compose down
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose ps
+sudo stat -c '%U %a %n' /run/ringo-serve /run/ringo-serve/private
+sudo test -S /run/ringo-serve/private/ingress.sock
+docker compose exec -T backend sh -c 'test -S /run/ringo-api/api.sock'
 ```
 
-After verifying the access policy and Host configuration:
+4. Continue only if the backend is healthy, both socket checks succeed and both directories show `root 700`. The private API volume belongs only to the gateway and backend. Treat root, Docker administrators and processes with socket access as trusted.
 
 ```bash
-tailscale serve --bg http://127.0.0.1:8080
+sudo tailscale serve --bg unix:/run/ringo-serve/private/ingress.sock
 tailscale serve status
 ```
 
-Review existing Serve routes before changing them. Open the HTTPS URL matching SNR_PUBLIC_ORIGIN from an approved remote device. Supported browsers can install the PWA; actual mobile playback and installation have not been tested.
+[Serve removes incoming identity headers](https://tailscale.com/docs/features/tailscale-serve) and supplies the authenticated login. Only the dedicated ingress socket accepts `Tailscale-User-Login`. Nginx sets `X-SNR-User` from it. FastAPI enforces the owner, origin and configured device checks. Approve devices only in a private host terminal.
 
-- Only Host loopback TCP 8080 is published. MediaMTX API/RTSP/HLS and FastAPI listen on loopback inside the shared namespace.
-- Nginx overwrites X-SNR-User using Serve's Tailscale-User-Login header. Remote mode rejects missing or nonmatching identity.
-- Host-local processes and shared-namespace processes are trusted. This design does not independently authenticate an attacker with access to the local gateway.
-- Test access denial from unapproved Tailnet devices and the LAN. Forwarded IP headers are not trusted by default; user identity is not device identity.
-- The baseline uses LL-HLS only. Verify Apple playback over HTTPS separately. WebRTC and external RTSP/UDP ports remain disabled/unpublished.
-
-Tailscale references: https://tailscale.com/docs/features/tailscale-serve and https://tailscale.com/docs/features/access-control/grants
+Open `SNR_PUBLIC_ORIGIN` from an approved device and test Monitor. Verify that another account, a direct LAN client and requests with forged headers cannot gain access. If any check fails, turn off the Ringo route and leave it closed until retested.
 
 ## 3. Logs and status
 
@@ -110,7 +106,7 @@ The isolated test container runs pytest with simulated capture devices and no pr
 | Linux camera | Registration, playback and disconnect error |
 | Sessions | Start, close, timeout and persistence |
 | Access control | Reject unapproved remote devices and LAN access |
-| Ports | No published media/control ports other than Host loopback 8080 |
+| Ports | In remote mode, direct TCP 8080 and internal HTTP routes provide no access. No public media ports. |
 | PC/mobile | Approved devices can access and play over HTTPS |
 | Restart | Data persists and enabled cameras are restarted |
 

@@ -62,7 +62,7 @@ def test_enrollment_media_replay_revocation(tmp_path,monkeypatch):
     keys=KeyStore(cfg.key_store_path)
     payload=keys.issue("http://127.0.0.1:8080")
     assert keys.get(payload["device"])["state"]=="PENDING"
-    with TestClient(create_app(cfg,FakeCapture())) as client:
+    with TestClient(create_app(cfg,FakeCapture()), client=("127.0.0.1", 50000)) as client:
         assert client.get("/api/v1/shinigami").status_code==403
         assert client.get("/internal/access",headers={"x-snr-uri":"/streams/hls/live/camera-1/index.m3u8"}).status_code==403
         exchange(client,payload,"enroll")
@@ -123,7 +123,7 @@ def test_isolated_backup_restore(tmp_path, monkeypatch):
         keys = KeyStore(source.key_store_path)
         active, lost = [keys.issue("http://127.0.0.1:8080") for _ in range(2)]
         cameras = "/api/v1/shinigami"
-        with TestClient(create_app(source, FakeCapture())) as client:
+        with TestClient(create_app(source, FakeCapture()), client=("127.0.0.1", 50000)) as client:
             for device in (active, lost):
                 exchange(client, device, "enroll")
                 keys.approve(device["device"])
@@ -167,7 +167,7 @@ def test_isolated_backup_restore(tmp_path, monkeypatch):
             path.write_text(record)
         assert _local_admin_states(restored) == latest
 
-        with TestClient(create_app(restored, FakeCapture())) as client:
+        with TestClient(create_app(restored, FakeCapture()), client=("127.0.0.1", 50000)) as client:
             assert client.get(cameras, headers=previous).status_code == 403
             denied = client.post("/api/v1/crypto/auth/challenge", json={"device": lost["device"]})
             assert denied.status_code == 403

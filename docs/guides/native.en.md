@@ -8,7 +8,7 @@
 
 A lightweight, privacy-focused, self-hosted camera monitoring system.
 
-**Version: 0.0.2 · Development preview**
+**Version 0.0.3 · Development preview**
 
 Docker Compose is now the preferred deployment path. This guide preserves the native alternative for direct Windows camera capture and manual development. See [Docker installation](installation.en.md).
 
@@ -19,7 +19,7 @@ Docker Compose is now the preferred deployment path. This guide preserves the na
 - Death Note (Playback History): SQLite-backed playback session history. Cause of death: Heart Attack.
 - Local-first PWA assets, Tailscale access, no cloud video storage.
 - WebRTC/WHEP adapter is experimental and disabled by default.
-- Optional independent application encryption is designed, not implemented.
+- This native guide covers the default OFF profile. See the [experimental encryption guide](crypto.en.md) for the Docker profile.
 
 ## Architecture
 
@@ -80,15 +80,42 @@ Open http://127.0.0.1:8080. In Shinigami (Camera), use Summon (Add Camera) to re
 
 **Never expose a local-development instance to a network or use Tailscale Serve with SNR_LOCAL_DEV=1.**
 
-## Remote access (deployment checklist; not yet integration-tested)
+## Remote access on Linux
 
-- Disable local development and test source. Set SNR_OWNER_LOGIN to the exact Tailscale user login and SNR_PUBLIC_ORIGIN to the HTTPS Serve URL.
-- Keep API/Nginx/MediaMTX HTTP and RTSP listeners on loopback. Run Uvicorn with one worker and --no-proxy-headers. Do not publish those ports.
-- Configure Tailscale Grants to restrict access to your authorized devices; remove overly broad allow rules. Verify IPv4/IPv6 firewall exposure.
-- Only after checking the policy, use `tailscale serve --bg http://127.0.0.1:8080`. Do not enable Funnel.
-- Nginx passes Serve's identity header to FastAPI. A trusted local Host is assumed. Verify unauthorized access and header spoofing tests before relying on remote deployment.
-- Raw forwarded IPs are deliberately not trusted by default; unavailable IP and device identity are recorded as unknown.
-- WebRTC is disabled by default. Enabling it requires explicit Tailnet-only ICE listener/address, firewall and WHEP proxy interoperability verification. Native RTSP is loopback-only in the baseline.
+Use a dedicated Linux host with [Unix socket support in Serve](https://github.com/tailscale/tailscale/blob/main/ipn/ipnlocal/serve.go). Follow the [remote access checks](operation.en.md) for Tailnet Grants, the firewall, HTTPS and shutdown of the matching Ringo route. Preserve other Serve routes. Stop the local development servers first. Use separate paths and processes from any Docker deployment.
+
+As administrator, create the socket directories under trusted parents on each boot. This example assumes a dedicated non-root `ringo` user and group. Restrict the service account and its files to trusted operators. Anyone running as that user or as root can reach both sockets.
+
+```bash
+sudo install -d -o root -g root -m 0711 /run/ringo-serve
+sudo install -d -o ringo -g ringo -m 0700 /run/ringo-serve/private /run/ringo-api
+```
+
+Run MediaMTX on loopback as above. Run Uvicorn as `ringo` from the prepared checkout with the virtual environment active. Substitute your login and exact HTTPS origin.
+
+```bash
+export SNR_LOCAL_DEV=0 SNR_ENABLE_TEST_SOURCE=0
+export SNR_OWNER_LOGIN=your-login@example.com
+export SNR_PUBLIC_ORIGIN=https://your-host.your-tailnet.ts.net
+python -m uvicorn snr_server.main:app --app-dir apps/server/src --uds /run/ringo-api/api.sock --workers 1 --no-proxy-headers
+```
+
+In another terminal under the same service account, start the remote Nginx configuration. The local `nginx.conf` uses loopback TCP for development and never forwards a trusted identity.
+
+```bash
+nginx -p "$PWD/" -c infrastructure/nginx/nginx.serve.conf -t
+nginx -p "$PWD/" -c infrastructure/nginx/nginx.serve.conf
+test -S /run/ringo-api/api.sock && test -S /run/ringo-serve/private/ingress.sock
+```
+
+Only after all checks pass, enable the dedicated socket in an administrator terminal. Keep remote access closed if Unix socket forwarding is unavailable. Never expose TCP 8080 via Serve or enable Funnel.
+
+```bash
+sudo tailscale serve --bg unix:/run/ringo-serve/private/ingress.sock
+tailscale serve status
+```
+
+[Serve removes client identity headers](https://tailscale.com/docs/features/tailscale-serve). Nginx accepts the verified login only on the private ingress socket and contacts FastAPI on the API socket. Keep MediaMTX ports private. Verify approved HTTPS playback and rejection of other accounts, direct TCP requests and forged headers. Real-device acceptance remains pending.
 
 ## Tests
 

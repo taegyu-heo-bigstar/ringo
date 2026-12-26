@@ -50,6 +50,27 @@ jobs:
         env:
           PYTHONPATH: apps/server/src
         run: python tests/integration/crypto_smoke.py
+      - name: Verify private Serve ingress and Watari bridge isolation
+        env:
+          SNR_LOCAL_DEV: '0'
+          SNR_ENABLE_TEST_SOURCE: '0'
+          SNR_OWNER_LOGIN: fixture@example.invalid
+          SNR_PUBLIC_ORIGIN: https://fixture.example.invalid
+          SNR_CRYPTO_MODE: REQUIRED
+          SNR_CRYPTO_EXPERIMENTAL: '1'
+          SNR_HLS_PROTOCOL: HLS
+          SNR_HLS_VARIANT: fmp4
+        run: |
+          docker compose down
+          docker network create --internal --driver bridge watari-media
+          export RINGO_MANAGED_MTX_CONFIG="$RUNNER_TEMP/mediamtx-test.yml"
+          RINGO_RTSP_USER=ci_reader RINGO_RTSP_PASSWORD="$(openssl rand -hex 32)" \
+            python scripts/make-watari-mediamtx-config.py "$RINGO_MANAGED_MTX_CONFIG"
+          export COMPOSE_FILE=compose.yaml:compose.watari.yaml
+          docker compose up -d --wait --wait-timeout 120
+          docker compose exec -T backend python - ingress < tests/integration/identity_smoke.py
+          docker run --rm -i --network watari-media --entrypoint python \
+            "$(docker compose images -q backend)" - peer < tests/integration/identity_smoke.py
       - name: Print logs on failure
         if: failure()
         run: docker compose logs --tail=150
