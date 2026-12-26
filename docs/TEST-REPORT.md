@@ -17,11 +17,26 @@
 | 1.1 · A1 · 원격 수신 | `5ca26e5` · Nginx 설정 시험 | 원격 Unix 소켓 생성과 상태 검사 성공 | 임시 경로에서 두 로컬 설정의 `nginx -t` 성공. 원격 [Docker](../infrastructure/nginx/nginx.docker.conf)·[네이티브](../infrastructure/nginx/nginx.serve.conf) 설정은 모두 구문 확인 뒤 Unix 소켓 생성 시 `Operation not permitted`로 종료 | 실패 · 현재 실행 환경에서 소켓을 열 수 없어 실제 연결 미검증 | Codex · 12-26 |
 | 1.1 · AT-004·005·015 | `5ca26e5` · Linux Docker, Tailnet | 전용 소켓에서만 로그인 허용, 분석망의 관리 HTTP 차단, 승인 단말 HTTPS 재생 | Docker 데몬과 시험용 Tailnet 단말이 없어 [추가한 통합 시험](../tests/integration/identity_smoke.py) 및 실기기 인수 대기. 워크플로 YAML과 실행 스크립트 구문 확인 | 미실시 · CI 미실행, 실제 브리지·Serve·PC·모바일·Windows USB 미검증 | Codex · 12-26 |
 
-**1.1 재검증 순서**
+### 1.1 재검증 기록
+
+2026-12-26 10:17–10:20 UTC · `dev` `8c04f15` · 실행 코드 `5ca26e5` · Debian 13 x86-64. 격리된 임시 디렉터리와 루프백만 사용했다. 외부 연결, 배포, 원격 CI 실행은 하지 않았다.
+
+| 단계·작업 번호 | 커밋·환경·대상 | 기대 결과 | 실제 결과와 증적 링크 | 판정·잔여 위험 | 확인자·일자 |
+|---|---|---|---|---|---|
+| 1.1 · 전용 소켓 | `8c04f15` · Nginx 1.26.3, Python 3.12.16 | 원격 소켓 생성 | 임시 상위 디렉터리의 권한을 0700으로 설정했다. Python의 `socket(AF_UNIX, SOCK_STREAM)` 호출이 bind 이전에 EPERM으로 실패했다. [원격 수신 설정](../infrastructure/nginx/serve.inc)을 포함하는 두 설정의 `nginx -t`도 구문 확인 뒤 socket()에서 같은 오류로 종료했다. 로컬 설정 2종은 종료 코드 0 | 실패 · 실행 환경의 소켓 생성 제한. 파일 권한이나 소켓 경로 변경으로 해결할 수 없음 | Codex · 12-26 |
+| 1.1 · 상태 검사 | `8c04f15` · 네이티브 스택 | 정상 TCP 서버가 있어도 원격 검사 실패 시 우회하지 않음 | Nginx, FastAPI, MediaMTX를 가동하고 [실제 진입점](../deployment/docker/entrypoint.py) `python deployment/docker/entrypoint.py --health`를 로컬 → 원격 REQUIRED → 로컬 순으로 실행했다. 종료 코드는 0 → 1 → 0이었다. 원격 시험 설정은 유효했고 전용 연결에서 PermissionError 1을 확인했다 | 통과 · 연결 실패 시 거부 확인. 정상 소켓 경로는 미실시 | Codex · 12-26 |
+| 1.1 · 신원 검사 | `8c04f15` · Uvicorn 0.34.2, FastAPI | 전달 주소와 헤더에 따라 요청 구분 | 메모리에서 소켓 주소 반환값을 모의하고 실제 Uvicorn h11 파서와 [인증 미들웨어](../apps/server/src/snr_server/api/security.py)에 HTTP 요청 12건을 전달했다. 소유자의 상태·정책은 200, 루트 접근 검사는 204였다. 누락·중복 신원, 잘못된 Origin, 원본 로그인 헤더, 세션 없는 카메라·보호 영상, 일반 HLS, TCP 직접 요청 2건은 모두 403이었다 | 통과 · 실제 소켓과 Serve는 제외 | Codex · 12-26 |
+| 1.1 · 분석망 모의 | `8c04f15` · MediaMTX 1.22.1, 네이티브 개발 스택 | 별도 주소에서는 RTSP만 연결 | [관리형 구성](../scripts/make-watari-mediamtx-config.py)의 RTSP 수신을 127.0.0.2로 한정했다. 127.0.0.1에서 8080·8000·8001·8888·9997의 실제 연결을 먼저 확인했다. [분석망 시험](../tests/integration/identity_smoke.py)의 `test_analysis_peer`에서 이름 해석만 127.0.0.2로 지정했다. 실제 TCP 8554 연결은 성공했고 다섯 HTTP 포트는 모두 연결 거부였다 | 통과 · 두 루프백 주소의 수신 분리만 확인. 컨테이너 브리지 인수는 대기 | Codex · 12-26 |
+| 1.1 · 회귀 | `8c04f15` · Compose 5.8.1 | 기존 검증 유지 | [신원](../apps/server/tests/test_security.py)·[진입점](../apps/server/tests/test_entrypoint.py) 15건 재통과, AnyIO 기존 경고 1건. 앞서 기록한 Compose 조합 6종, Watari의 병용 거부 2건과 통합 작업의 셸 구문 재확인 | 통과 · 이전 41건 중 15건을 재실행 | Codex · 12-26 |
+| 1.1 · 실제 연결 | `8c04f15` · Docker CLI 29.9.3 | 실제 전용 경로와 공유 브리지 검증 | 지정된 실행 환경에 Docker API 소켓이 없고 로컬 엔진 연결도 거부됐다. 시험용 Tailscale 데몬과 승인·미승인 원격 단말은 연결되지 않았다 | 미실시 · 실제 Docker·Serve 및 단말 증적 없음 | Codex · 12-26 |
+
+**판정 범위**　[원본 계획서 9–14행](https://github.com/taegyu-heo-bigstar/ringo/blob/0c441c862b073e923b872368bf7b0e9780d78048/docs/ringo-security-work-plan.ko.md#L9-L14)과 [공통 시험 178–185행](https://github.com/taegyu-heo-bigstar/ringo/blob/0c441c862b073e923b872368bf7b0e9780d78048/docs/ringo-security-work-plan.ko.md#L178-L185)은 단계와 작업 번호를 구분한다. 1.1과 1.2는 모두 1단계에 속한다. 원본에는 1.2의 격리 구현 전에 실기기 인수를 마쳐야 한다는 조건이 없다. 이전 기록에서 추가한 1.2 착수 보류 조건은 정정한다. 이번 작업은 1.1 검증에 한정했다.
+
+**남은 검증 순서**
 
 1. Unix 소켓을 지원하는 격리된 Linux Docker 호스트에서 [통합 CI](../.github/workflows/integration-ci.yml)의 전용 수신·Watari 시험을 실행한다. 실제 소켓 권한, 정상 상태, 소유자 허용, 위조 신원·다른 원점·미인증 기기 거부를 확인한다. 분석망 시험 컨테이너에서 RTSP 8554에 연결하고 8080·8000·8001·8888·9997 직접 연결이 모두 거부되는지 기록한다.
 2. [네이티브 절차](guides/native.ko.md)에서도 원격 설정과 두 소켓을 검사한다. [운영 절차](guides/operation.ko.md)에 따라 시험용 Serve와 승인·미승인 단말, LAN에서 AT-004·005·015를 확인한다. 검증 실패 시 원격 경로를 닫아 두고 TCP로 대체하지 않는다.
-3. 증적을 추가해 1.1을 판정한 뒤 1.2로 진행한다. 운영 볼륨이나 실영상은 시험에 사용하지 않는다.
+3. [A1 검증 기준](ringo-security-review.ko.md#a1--p0--신원-정보를-전달하는-경로를-격리한다)에 따라 실제 전용 경로의 허용·거부와 브리지 차단 증적을 추가해 1.1을 판정한다. [1.4](ringo-security-work-plan.ko.md#14-분실-단말-철회와-단계-인수--a3)에서 AT-004·005·012·015와 실제 단말 철회, 권한표, 관리자 복구를 확인하고 필수 시험 통과와 실패 항목 재검증 전에는 2단계로 넘어가지 않는다. [3.5](ringo-security-work-plan.ko.md#35-원격-전환과-최종-인수)에서 실제 배포 조합과 독립 보안 검토를 다시 확인한다.
 
 ## 0.0.3 보안 강화 준비
 
