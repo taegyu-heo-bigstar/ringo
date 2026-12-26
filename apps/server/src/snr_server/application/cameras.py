@@ -30,8 +30,10 @@ def camera_service(store, capture, settings, supervisor, control_lock):
     def camera_view(row):
         return {**row, "enabled": bool(row["enabled"]), "status": capture.status(row)}
 
-    def list_shinigami():
-        return [camera_view(row) for row in store.all("SELECT * FROM shinigami ORDER BY id")]
+    def list_shinigami(request: Request):
+        grant = getattr(request.state, "device_grant", None)
+        rows = store.all("SELECT * FROM shinigami ORDER BY id")
+        return [camera_view(row) for row in rows if grant is None or row["id"] in grant.cameras]
 
     def summon(body: CameraInput):
         with control_lock:
@@ -152,7 +154,8 @@ def camera_service(store, capture, settings, supervisor, control_lock):
             return False
         if body.action == "read":
             # HLS is fetched on namespace loopback by the authenticated gateway.
-            return local and body.protocol in {"rtsp", "hls"}
+            # The host-publisher RTSP port is for publishing only.
+            return local and body.protocol == "hls"
         if body.action != "publish" or body.protocol != "rtsp":
             return False
         row = store.one("""SELECT source_type, enabled, secret_hash FROM shinigami

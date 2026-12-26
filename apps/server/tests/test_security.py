@@ -19,7 +19,7 @@ POLICY = "/api/v1/crypto/policy"
 ACCESS = "/internal/access"
 RTSP = "/internal/rtsp-auth"
 CAMERAS = "/api/v1/shinigami"
-READ = {"action": "read", "protocol": "rtsp", "ip": "127.0.0.1", "path": "live/camera-1"}
+READ = {"action": "read", "protocol": "hls", "ip": "127.0.0.1", "path": "live/camera-1"}
 OWNER = {"X-SNR-User": "owner@example.invalid"}
 ORIGIN = "https://host.example.invalid"
 
@@ -111,6 +111,7 @@ def test_required_owner_origin_and_device_are_independent(required, uds_client):
         client.headers.update({**OWNER, "Origin": ORIGIN})
         exchange(client, payload, "enroll")
         keys.approve(payload["device"])
+        app.state.crypto.access.grant(keys.get(payload["device"]), "viewer", [])
         auth, _ = exchange(client, payload, "auth")
         session = {"X-SNR-Device-Session": auth["session"]}
         assert client.get(CAMERAS, headers=session).status_code == 200
@@ -141,6 +142,7 @@ def test_publisher_callback_is_separate_and_opt_in(required, uds_client):
         assert client.post(RTSP, json=READ).status_code == 403
     with uds_client(create_app(replace(required, host_rtsp_port=8554), FakeCapture())) as client:
         assert client.post(RTSP, json=READ).status_code == 204
+        assert client.post(RTSP, json={**READ, "protocol": "rtsp"}).status_code == 403
         assert client.post(RTSP, json={**READ, "ip": "192.0.2.1"}).status_code == 403
         assert client.post(RTSP, content=b"{}").status_code == 415
         assert client.post(RTSP, json=READ, headers=OWNER).status_code == 403

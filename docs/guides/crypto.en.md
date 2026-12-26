@@ -2,11 +2,11 @@
 
 **English** | [한국어](crypto.ko.md)
 
-Version 0.0.2 / SNR-HLS-GCM-1. OFF by default. This is a development preview without independent security audit or real mobile/Tailnet acceptance. Keep existing Tailscale Grants and HTTPS.
+Version 0.0.3 / SNR-HLS-GCM-1. OFF by default. Independent review and mobile and Tailnet acceptance are pending. Keep existing Tailscale Grants and HTTPS.
 
 ## 1. Isolated local test
 
-Back up existing data and keys, disable existing Serve, and use an isolated test Host. Set .env:
+Close the existing Serve route, make a consistent SQLite backup, and back up the key store separately with encryption. Startup migrates SQLite v2 to v3 and preserves cameras and history. Assign roles and camera access explicitly on the host after upgrading. If migration fails, keep remote access closed while resolving the failure or restoring a compatible image and backup pair. Use an isolated test host and set .env as follows.
 
 ```dotenv
 SNR_LOCAL_DEV=1
@@ -47,9 +47,34 @@ docker compose exec backend python -m snr_server.infrastructure.crypto.local_adm
 docker compose exec backend python -m snr_server.infrastructure.crypto.local_admin approve DEVICE_ID
 ```
 
-Select Authenticate on the Client and play HLS in Monitor. Native HLS and LL-HLS fallback are forbidden in REQUIRED mode. Reauthenticate after the 30-minute session lifetime or a backend restart.
+Once the key is approved, assign access from a private interactive terminal on the host. Devices can play only the cameras assigned to them.
 
-## 3. Revoke a device
+```bash
+docker compose exec backend python -m snr_server.infrastructure.crypto.local_admin init-admin ADMIN_DEVICE_ID --camera CAMERA_ID
+docker compose exec backend python -m snr_server.infrastructure.crypto.local_admin grant VIEWER_DEVICE_ID --role viewer --camera CAMERA_ID
+```
+
+Repeat `--camera` for each allowed camera. The supplied list replaces the previous list. Omit it to grant access to zero cameras. Designate one administrator at a time. For an empty installation, run `init-admin` without a camera and approve the first camera registration with `allow-once ADMIN_DEVICE_ID create`. After registering it, assign playback access with `grant ADMIN_DEVICE_ID --role admin --camera CAMERA_ID`.
+
+Select Authenticate on the client and play HLS in Monitor. Reauthenticate after access changes, session expiration at 30 minutes, or backend restart. The UI may still display management controls until the work in 1.3. The server enforces access.
+
+### Approve a sensitive management request
+
+Specify the administrator device and camera from the host terminal. The approval authorizes one matching request within 60 seconds.
+
+```bash
+docker compose exec backend python -m snr_server.infrastructure.crypto.local_admin allow-once ADMIN_DEVICE_ID update --camera CAMERA_ID
+```
+
+Actions are `create`, `update`, `enable`, `disable`, and `credentials`. Omit the camera for `create`. For the other actions, specify a camera assigned to the administrator. Device approval and revocation run on the host.
+
+## 3. Recover the administrator or revoke a device
+
+Enroll the replacement and run `approve` after proof verification. Supply the lost administrator's ID and the replacement ID, and assign the replacement's viewing list. Recovery revokes the lost device's app access immediately. Tailnet access removal belongs to the stage acceptance in 1.4.
+
+```bash
+docker compose exec backend python -m snr_server.infrastructure.crypto.local_admin recover-admin LOST_DEVICE_ID NEW_DEVICE_ID --camera CAMERA_ID
+```
 
 ```bash
 docker compose exec backend python -m snr_server.infrastructure.crypto.local_admin revoke DEVICE_ID

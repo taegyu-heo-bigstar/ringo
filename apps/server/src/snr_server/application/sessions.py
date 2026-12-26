@@ -23,6 +23,9 @@ def session_service(store, settings, faults, control_lock, protocols, cameras):
                 or row.get("device_id") != getattr(request.state,"crypto_device",None)):
             faults.event("SEC_SESSION_OWNER_MISMATCH")
             fail(403, "Session owner mismatch")
+        grant = getattr(request.state, "device_grant", None)
+        if grant:
+            grant.require_camera(row["shinigami_id"])
         return row
 
     def expire():
@@ -33,6 +36,9 @@ def session_service(store, settings, faults, control_lock, protocols, cameras):
             faults.event("SES_HEARTBEAT_TIMEOUT", count=count)
 
     def create_session(body: SessionInput, request: Request):
+        grant = getattr(request.state, "device_grant", None)
+        if grant:
+            grant.require_camera(body.shinigami_id)
         with control_lock:
             row = camera(body.shinigami_id)
             if not row["enabled"] or body.protocol not in protocols:

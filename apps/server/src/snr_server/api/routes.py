@@ -54,10 +54,13 @@ def system_router(store, capture, settings, supervisor, faults, protocols, camer
         return faults.snapshot(limit)
 
     @router.post("/api/v1/system/faults/client", status_code=202)
-    def client_fault(body: ClientFaultInput):
+    def client_fault(body: ClientFaultInput, request: Request):
         if body.code not in CLIENT_CODES:
             fail(422, "Unsupported client fault code")
         if body.camera_id is not None:
+            grant = getattr(request.state, "device_grant", None)
+            if grant:
+                grant.require_camera(body.camera_id)
             cameras.camera(body.camera_id)
         faults.event(body.code, body.camera_id, source="client_report")
         return {"accepted": True}

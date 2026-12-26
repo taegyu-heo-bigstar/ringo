@@ -8,6 +8,7 @@ from ..infrastructure.crypto.primitives import (
     PROFILE, MAX_UNITS, b64, unb64, new_id, transcript, proof, matches, derive,
     media_aad, request_proof, encrypt)
 from ..infrastructure.crypto.key_store import KeyStore
+from .device_access import DeviceGrant
 
 @dataclass
 class Session:
@@ -17,13 +18,15 @@ class Session:
     media_key: bytes
     request_key: bytes
     expires: float
+    grant: DeviceGrant
     counter: int = 0
     seen: set = field(default_factory=set)
 
 class CryptoService:
-    def __init__(self, settings, faults):
+    def __init__(self, settings, faults, access):
         self.settings=settings
         self.faults=faults
+        self.access=access
         self.keys=KeyStore(settings.key_store_path)
         self.challenges={}
         self.sessions={}
@@ -55,6 +58,8 @@ class CryptoService:
             row=self._get(device)
             state="PENDING" if purpose=="enroll" else "ACTIVE"
             if not row or row["state"]!=state or row.get("origin")!=self.origin:
+                self.deny("SEC_DEVICE_AUTH_FAILED")
+            if purpose == "auth" and not self.access.grant_for(device, row["key_id"]):
                 self.deny("SEC_DEVICE_AUTH_FAILED")
             if len(self.challenges)>=128 or sum(c["device"]==device for c in self.challenges.values())>=4:
                 self.deny("SEC_DEVICE_AUTH_FAILED","Too many pending challenges",429)
@@ -91,9 +96,12 @@ class CryptoService:
                 return {"state":"VERIFIED","proof":proof(master,ctx,"server-proof",b"VERIFIED")}
             if len(self.sessions)>=16:
                 self.deny("SEC_DEVICE_AUTH_FAILED","Session capacity reached",429)
+            grant = self.access.grant_for(device, row["key_id"])
+            if not grant:
+                self.deny("SEC_DEVICE_AUTH_FAILED")
             token=b64(secrets.token_bytes(32))
             self.sessions[token]=Session(device,row["key_id"],token,derive(master,ctx,"media"),
-                                        derive(master,ctx,"media-request"),time.monotonic()+1800)
+                                        derive(master,ctx,"media-request"),time.monotonic()+1800,grant)
             return {"session":token,"expires_in":1800,"proof":proof(master,ctx,"server-proof",token.encode("ascii"))}
 
     def require(self, token):
@@ -106,6 +114,10 @@ class CryptoService:
             if not row or row["state"]!="ACTIVE" or row["key_id"]!=session.key_id:
                 self.sessions.pop(session.token,None)
                 self.deny("SEC_DEVICE_REVOKED")
+            grant = self.access.grant_for(session.device, session.key_id)
+            if grant != session.grant:
+                self.sessions.pop(session.token, None)
+                self.deny("SEC_DEVICE_AUTH_FAILED", "Device access changed. Authenticate again")
             return session
 
     def close(self, token):
@@ -140,7 +152,8 @@ class CryptoService:
         with self.lock:
             self._purge()
             try:
-                active={r["device"] for r in self.keys.list() if r["state"]=="ACTIVE"}
+                active={r["device"] for r in self.keys.list()
+                        if r["state"]=="ACTIVE" and self.access.grant_for(r["device"], r["key_id"])}
             except (OSError,ValueError,KeyError):
                 self.faults.event("CRY_KEY_STORE_UNAVAILABLE")
                 return

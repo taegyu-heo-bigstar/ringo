@@ -1,5 +1,6 @@
 """Isolated CI-only encrypted HLS HTTP + Chromium checks. Never log secret payloads."""
 import json
+import os
 import subprocess
 import time
 from urllib.error import HTTPError, URLError
@@ -25,7 +26,28 @@ def issue():
 
 def change(action,device):
     assert action in ("approve","revoke")
-    admin("import sys; from snr_server.settings import Settings; from snr_server.infrastructure.crypto.key_store import KeyStore; getattr(KeyStore(Settings.from_env().key_store_path),sys.argv[1])(sys.argv[2])",action,device)
+    local_admin(action, device)
+
+def local_admin(*args, expected=0):
+    # Use the same local TTY entry point as an operator and discard its output.
+    master, slave = os.openpty()
+    try:
+        result = subprocess.run(
+            ["docker", "compose", "exec", "backend", "python", "-m",
+             "snr_server.infrastructure.crypto.local_admin", *map(str, args)],
+            stdin=slave, stdout=slave, stderr=slave, timeout=20, check=False,
+        )
+        assert result.returncode == expected, f"{args[0]} did not return {expected}"
+    finally:
+        os.close(slave)
+        os.close(master)
+
+def fixture_cameras():
+    return json.loads(admin(
+        "import json; from snr_server.settings import Settings; "
+        "from snr_server.infrastructure.persistence.database import Store; "
+        "print(json.dumps(Store(Settings.from_env().db_path).all("
+        "'SELECT id, device_identifier FROM shinigami ORDER BY id')))"))
 
 def http(path, method="GET", payload=None, headers=None):
     headers=dict(headers or {})
@@ -73,22 +95,36 @@ def api_test():
     assert ok("/api/v1/crypto/policy")["mode"]=="REQUIRED"
     assert http("/api/v1/shinigami")[0]==403
     device=issue()
+    replacement=None
     try:
         exchange(device,"enroll")
         change("approve",device["device"])
+        assert http("/api/v1/crypto/auth/challenge", "POST", {"device": device["device"]})[0] == 403
+        fixtures = fixture_cameras()
+        ids = [row["id"] for row in fixtures]
+        local_admin("init-admin", device["device"], *(arg for cid in ids for arg in ("--camera", cid)))
+        row = next((row for row in fixtures if row["device_identifier"] == "testsrc2"), None)
+        if row is None:
+            initial, _ = exchange(device, "auth")
+            local_admin("allow-once", device["device"], "create")
+            row = ok("/api/v1/shinigami", "POST", {"device_identifier": "testsrc2"},
+                     {"X-SNR-Device-Session": initial["session"]})
+            local_admin("grant", device["device"], "--role", "admin", "--camera", row["id"])
         answer,ctx=exchange(device,"auth")
         token=answer["session"]
         master=unb64(device["master"],32)
         media_key=derive(master,ctx,"media")
         request_key=derive(master,ctx,"media-request")
         headers={"X-SNR-Device-Session":token}
-        rows=ok("/api/v1/shinigami",headers=headers)
-        row=next((r for r in rows if r["device_identifier"]=="testsrc2"),None)
-        if not row:
-            row=ok("/api/v1/shinigami","POST",{"device_identifier":"testsrc2"},headers)
         cid=row["id"]
         endpoint=ok(f"/api/v1/shinigami/{cid}/endpoints",headers=headers)[0]["url"]
         assert endpoint.startswith(PREFIX)
+        camera=f"/api/v1/shinigami/{cid}"
+        update={"description":"synthetic fixture"}
+        assert http(camera, "PATCH", update, headers)[0]==403
+        local_admin("allow-once", device["device"], "update", "--camera", cid)
+        assert ok(camera, "PATCH", update, headers)["description"]==update["description"]
+        assert http(camera, "PATCH", update, headers)[0]==403
         plain=f"/streams/hls/live/camera-{cid}/index.m3u8"
         assert http(plain,headers=headers)[0]==403
         assert http(endpoint,headers=headers)[0]==403
@@ -133,10 +169,20 @@ def api_test():
         init=re.search(rb'#EXT-X-MAP:URI="([^"]+)"',media_playlist)
         assert init, "fMP4 initialization segment missing"
         assert len(wait(lambda:get(path_for(path,init.group(1).decode("ascii")))))>0
-        change("revoke",device["device"])
+        replacement=issue()
+        exchange(replacement, "enroll")
+        change("approve", replacement["device"])
+        local_admin("recover-admin", device["device"], replacement["device"], "--camera", cid)
         assert http("/api/v1/shinigami",headers=headers)[0]==403
+        assert http("/api/v1/crypto/auth/challenge", "POST", {"device": device["device"]})[0]==403
+        recovered,_=exchange(replacement, "auth")
+        assert [r["id"] for r in ok("/api/v1/shinigami", headers={
+            "X-SNR-Device-Session": recovered["session"]})]==[cid]
         print("Authenticated encrypted manifest/segment, replay, plaintext blocking and revocation passed")
+        print("Private CLI approval, one-time update and administrator recovery passed over HTTP")
     finally:
+        if replacement:
+            change("revoke",replacement["device"])
         change("revoke",device["device"])
 
 def browser_test():
@@ -162,6 +208,9 @@ def browser_test():
                 state="visible",timeout=15000)
             stage="local approval"
             change("approve",device["device"])
+            ids = [row["id"] for row in fixture_cameras()]
+            local_admin("grant", device["device"], "--role", "viewer",
+                        *(arg for cid in ids for arg in ("--camera", cid)))
             stage="browser authentication"
             page.locator("#device-auth").click()
             page.wait_for_selector("#monitor",state="visible",timeout=15000)

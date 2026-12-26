@@ -18,6 +18,7 @@ from .application.sessions import session_service
 from .api.security import install_security
 from .api.crypto_routes import crypto_router
 from .application.crypto_sessions import CryptoService
+from .application.device_access import DeviceAccess
 from .api.routes import camera_router, session_router, system_router
 
 logger = logging.getLogger(__name__)
@@ -28,7 +29,7 @@ def create_app(settings=None, capture=None):
     capture = capture or CaptureManager(settings.log_dir, settings.ffmpeg, settings.allow_test_source)
     control_lock = threading.RLock()
     faults = FaultManager(settings.log_dir)
-    crypto = CryptoService(settings, faults)
+    crypto = CryptoService(settings, faults, DeviceAccess(store))
     supervisor = Supervisor(store, capture, faults, control_lock, settings.db_path.parent)
     protocols = [settings.hls_protocol] + (["WebRTC"] if settings.webrtc else [])
     cameras = camera_service(store,capture,settings,supervisor,control_lock)

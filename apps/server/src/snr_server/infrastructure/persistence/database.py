@@ -1,4 +1,4 @@
-"""SQLite storage; only the backend opens the database."""
+"""SQLite storage used by the backend and the private local admin CLI."""
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -39,6 +39,29 @@ CREATE INDEX IF NOT EXISTS idx_death_note_ip_started ON death_note(ip_address,st
 CREATE INDEX IF NOT EXISTS idx_death_note_status_seen ON death_note(status,last_seen_at);
 """
 
+SCHEMA_VERSION = 3
+ACCESS_SCHEMA = (
+    """CREATE TABLE device_access (
+        device_id TEXT PRIMARY KEY NOT NULL
+            CHECK(length(device_id)=32 AND device_id NOT GLOB '*[^0-9a-f]*'),
+        key_id TEXT NOT NULL CHECK(length(key_id)=32 AND key_id NOT GLOB '*[^0-9a-f]*'),
+        role TEXT NOT NULL CHECK(role IN ('admin','viewer')),
+        revoked INTEGER NOT NULL DEFAULT 0 CHECK(revoked IN (0,1)),
+        revision TEXT NOT NULL CHECK(length(revision)=32 AND revision NOT GLOB '*[^0-9a-f]*'))""",
+    """CREATE UNIQUE INDEX one_active_admin ON device_access(role)
+        WHERE role='admin' AND revoked=0""",
+    """CREATE TABLE device_camera (
+        device_id TEXT NOT NULL REFERENCES device_access(device_id) ON DELETE CASCADE,
+        camera_id INTEGER NOT NULL REFERENCES shinigami(id) ON DELETE CASCADE,
+        PRIMARY KEY(device_id,camera_id))""",
+    """CREATE TABLE device_action (
+        device_id TEXT PRIMARY KEY NOT NULL REFERENCES device_access(device_id) ON DELETE CASCADE,
+        action TEXT NOT NULL CHECK(action IN ('create','update','enable','disable','credentials')),
+        camera_id INTEGER REFERENCES shinigami(id) ON DELETE CASCADE,
+        expires_at INTEGER NOT NULL,
+        CHECK((action='create') = (camera_id IS NULL)))""",
+)
+
 def utcnow():
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
@@ -62,22 +85,31 @@ class Store:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             db.execute("PRAGMA journal_mode = WAL")
-            db.executescript(SCHEMA)
             db.execute("BEGIN IMMEDIATE")
-            version=db.execute("PRAGMA user_version").fetchone()[0]
-            if version>2:
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version > SCHEMA_VERSION:
                 raise sqlite3.DatabaseError("Database schema newer than this application")
-            cols={row[1] for row in db.execute("PRAGMA table_info(death_note)")}
-            for name in ("device_id","encryption_profile"):
-                if name not in cols:
-                    db.execute("ALTER TABLE death_note ADD COLUMN "+name+" TEXT")
+            if version == 0:
+                # executescript commits implicitly. Keep DDL and user_version together.
+                for statement in SCHEMA.split(";"):
+                    if statement.strip():
+                        db.execute(statement)
             if version < 2:
-                db.execute("""ALTER TABLE shinigami ADD COLUMN source_type TEXT NOT NULL
-                    DEFAULT 'device' CHECK(source_type IN ('device','host'))""")
+                cols = {row[1] for row in db.execute("PRAGMA table_info(death_note)")}
+                for name in ("device_id", "encryption_profile"):
+                    if name not in cols:
+                        db.execute("ALTER TABLE death_note ADD COLUMN " + name + " TEXT")
+                cols = {row[1] for row in db.execute("PRAGMA table_info(shinigami)")}
+                if "source_type" not in cols:
+                    db.execute("""ALTER TABLE shinigami ADD COLUMN source_type TEXT NOT NULL
+                        DEFAULT 'device' CHECK(source_type IN ('device','host'))""")
                 db.execute("""CREATE TABLE host_publisher (
                     camera_id INTEGER PRIMARY KEY REFERENCES shinigami(id) ON DELETE CASCADE,
                     secret_hash BLOB NOT NULL)""")
-                db.execute("PRAGMA user_version=2")
+            if version < 3:
+                for statement in ACCESS_SCHEMA:
+                    db.execute(statement)
+                db.execute("PRAGMA user_version=3")
 
     def one(self, sql, params=()):
         with self.connect() as db:

@@ -1,6 +1,8 @@
 """Exercise authenticated RTSP with a synthetic publisher in a loopback-only stack."""
 import argparse
+from base64 import b64encode
 import re
+import socket
 import subprocess
 from urllib.parse import urljoin, urlsplit
 
@@ -82,9 +84,19 @@ def main():
     def status(value):
         smoke.wait(lambda: request(base + "/status")["status"] == value, deadline=25)
 
+    def deny_rtsp_read():
+        target = f'rtsp://127.0.0.1:{credentials["port"]}/{first["stream_path"]}'
+        authorization = b64encode(f'{credentials["username"]}:{credentials["password"]}'.encode("ascii"))
+        with socket.create_connection(("127.0.0.1", credentials["port"]), timeout=5) as connection:
+            connection.sendall(f"DESCRIBE {target} RTSP/1.0\r\nCSeq: 1\r\n".encode("ascii")
+                               + b"Authorization: Basic " + authorization + b"\r\n\r\n")
+            with connection.makefile("rb") as response:
+                assert response.readline().split()[:2] == [b"RTSP/1.0", b"401"]
+
     with stream(credentials["password"]) as process:
         try:
             status("ONLINE")
+            deny_rtsp_read()
             decode_hls(path, args.ffmpeg)
             replacement = request(base + "/publish-credentials", "POST")
             assert process.wait(timeout=15) != 0, "Credential rotation did not disconnect the publisher"
@@ -113,7 +125,7 @@ def main():
     deny(replacement["password"], first["stream_path"])
     request(base + "/enable", "POST")
     status("OFFLINE")
-    print("Host RTSP credentials, path isolation, HLS decode, restart and disable passed")
+    print("Host RTSP publish-only credentials, path isolation, HLS decode, restart and disable passed")
 
 
 if __name__ == "__main__":

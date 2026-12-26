@@ -2,11 +2,11 @@
 
 [English](crypto.en.md) | **한국어**
 
-버전 0.0.2 / SNR-HLS-GCM-1. 기본 OFF. 이 프로파일은 독립 보안 심사 및 실제 모바일/Tailnet 시험 전의 개발 프리뷰이며 운영 환경에서 신뢰할 만한 완성된 보안 제품으로 간주하지 않는다. 기존 Tailscale Grants/HTTPS를 유지한다.
+버전 0.0.3 / SNR-HLS-GCM-1. 기본 OFF. 실제 모바일·Tailnet 인수와 독립 보안 검토는 대기 중이다. 기존 Tailscale Grants와 HTTPS를 유지한다.
 
 ## 1. 격리된 로컬 시험
 
-기존 DB와 키 저장소를 백업하고 기존 Serve를 비활성화한다. 실제 운영 스택과 분리된 시험 Host에서 .env를 다음과 같이 설정한다.
+기존 Serve를 닫고 일관된 SQLite 백업을 만든다. 키 저장소는 별도로 암호화해 보관한다. 서버는 시작할 때 SQLite v2를 v3으로 이전한다. 카메라와 이력은 유지되고 기존 등록 기기의 역할과 허용 카메라는 호스트에서 다시 지정한다. 이전에 실패하면 원격 접근을 닫은 상태로 유지하고, 문제를 해결한 뒤 재시도하거나 호환 이미지와 백업 쌍을 복원한다. 실제 운영 스택과 분리된 시험 호스트에서 .env를 다음과 같이 설정한다.
 
 ```dotenv
 SNR_LOCAL_DEV=1
@@ -47,9 +47,34 @@ docker compose exec backend python -m snr_server.infrastructure.crypto.local_adm
 docker compose exec backend python -m snr_server.infrastructure.crypto.local_admin approve DEVICE_ID
 ```
 
-Client에서 Authenticate를 선택하고 Monitor에서 HLS로 재생한다. 통상적인 LL-HLS 및 네이티브 HLS로의 Fallback은 차단한다. 30분 인증 세션 만료 또는 서버 재시작 후 다시 Authenticate해야 한다.
+키가 승인되면 호스트의 비공개 대화형 터미널에서 권한을 지정한다. 각 기기는 명시된 카메라만 재생할 수 있다.
 
-## 3. 기기 폐기
+```bash
+docker compose exec backend python -m snr_server.infrastructure.crypto.local_admin init-admin ADMIN_DEVICE_ID --camera CAMERA_ID
+docker compose exec backend python -m snr_server.infrastructure.crypto.local_admin grant VIEWER_DEVICE_ID --role viewer --camera CAMERA_ID
+```
+
+`--camera`를 반복해 여러 카메라를 지정할 수 있다. 목록은 매번 교체하며, 생략하면 시청 가능한 카메라가 없다. 한 번에 관리자 한 대를 지정한다. 빈 설치에서는 `init-admin`에 카메라를 생략하고 `allow-once ADMIN_DEVICE_ID create`로 첫 카메라 등록을 승인한다. 등록 후 `grant ADMIN_DEVICE_ID --role admin --camera CAMERA_ID`로 시청 권한을 부여한다.
+
+Client에서 Authenticate를 선택하고 Monitor에서 HLS로 재생한다. 역할이나 허용 목록을 바꾸거나, 30분 세션이 끝나거나, 서버가 재시작되면 다시 인증한다. 1.3에서 UI에 역할을 반영하기 전까지 관리 버튼이 보일 수 있으며 서버가 권한을 확인한다.
+
+### 민감한 관리 요청 승인
+
+승인한 관리 단말과 카메라를 지정하고, 60초 안에 해당 동작을 한 번 요청한다.
+
+```bash
+docker compose exec backend python -m snr_server.infrastructure.crypto.local_admin allow-once ADMIN_DEVICE_ID update --camera CAMERA_ID
+```
+
+동작은 `create`, `update`, `enable`, `disable`, `credentials`다. `create`에는 카메라 번호를 생략하고 나머지는 관리 단말에 허용된 번호를 지정한다. 기기 승인과 철회는 계속 호스트에서 처리한다.
+
+## 3. 관리자 복구와 기기 폐기
+
+분실한 관리자를 교체할 때는 새 기기의 등록 및 소유 증명을 마치고 `approve`한 뒤 기존 관리자 ID와 새 ID를 지정한다. 새 관리자의 시청 목록은 따로 지정한다. 기존 관리자의 앱 권한은 즉시 철회된다. 실제 Tailnet 접근 회수는 1.4의 인수 절차에 포함된다.
+
+```bash
+docker compose exec backend python -m snr_server.infrastructure.crypto.local_admin recover-admin LOST_DEVICE_ID NEW_DEVICE_ID --camera CAMERA_ID
+```
 
 ```bash
 docker compose exec backend python -m snr_server.infrastructure.crypto.local_admin revoke DEVICE_ID

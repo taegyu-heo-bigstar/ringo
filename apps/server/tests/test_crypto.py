@@ -15,6 +15,8 @@ from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from snr_server.infrastructure.crypto.primitives import *
 from snr_server.infrastructure.crypto.key_store import KeyStore
+from snr_server.application.device_access import DeviceAccess
+from snr_server.infrastructure.persistence.database import Store
 from snr_server.infrastructure.crypto.media import validate_playlist, UnsupportedMedia
 from snr_server.settings import Settings
 from snr_server.main import create_app
@@ -67,13 +69,20 @@ def test_enrollment_media_replay_revocation(tmp_path,monkeypatch):
         assert client.get("/internal/access",headers={"x-snr-uri":"/streams/hls/live/camera-1/index.m3u8"}).status_code==403
         exchange(client,payload,"enroll")
         keys.approve(payload["device"])
+        access = DeviceAccess(Store(cfg.db_path))
+        key = keys.get(payload["device"])
+        access.initialize_admin(key, [])
+        access.allow_once(key, "create", None)
+        auth,ctx=exchange(client,payload,"auth")
+        headers={"x-snr-device-session":auth["session"]}
+        res=client.post("/api/v1/shinigami",headers=headers,json={"device_identifier":"testsrc2"})
+        assert res.status_code==201,res.text
+        cid=res.json()["id"]
+        access.grant(key, "admin", [cid])
         auth,ctx=exchange(client,payload,"auth")
         master=unb64(payload["master"],32)
         token=auth["session"]
         headers={"x-snr-device-session":token}
-        res=client.post("/api/v1/shinigami",headers=headers,json={"device_identifier":"testsrc2"})
-        assert res.status_code==201,res.text
-        cid=res.json()["id"]
         endpoint=client.get(f"/api/v1/shinigami/{cid}/endpoints",headers=headers).json()[0]["url"]
         monkeypatch.setattr("snr_server.api.crypto_routes.fetch_resource",lambda cid,name,secret:b"#EXTM3U\n")
         request_id=new_id()
@@ -97,6 +106,7 @@ def _local_admin_states(cfg):
         "SNR_CRYPTO_EXPERIMENTAL": "1", "SNR_HLS_PROTOCOL": "HLS",
         "SNR_HLS_CDN_SECRET": cfg.hls_cdn_secret,
         "SNR_KEY_STORE_PATH": str(cfg.key_store_path),
+        "SNR_DB_PATH": str(cfg.db_path),
     }
     master, slave = os.openpty()
     with os.fdopen(master, "rb") as output, os.fdopen(slave, "wb") as terminal:
@@ -128,11 +138,16 @@ def test_isolated_backup_restore(tmp_path, monkeypatch):
                 exchange(client, device, "enroll")
                 keys.approve(device["device"])
             keys.revoke(lost["device"])
+            access = DeviceAccess(Store(source.db_path))
+            key = keys.get(active["device"])
+            access.initialize_admin(key, [])
             auth, _ = exchange(client, active, "auth")
             previous = {"x-snr-device-session": auth["session"]}
             for identifier in ("testsrc2", "other"):
+                access.allow_once(key, "create", None)
                 response = client.post(cameras, headers=previous, json={"device_identifier": identifier})
                 assert response.status_code == 201
+            access.grant(key, "admin", [1, 2])
 
         # The app is stopped. Keep the expected states independent of the backup.
         latest = {
@@ -160,7 +175,7 @@ def test_isolated_backup_restore(tmp_path, monkeypatch):
         with closing(sqlite3.connect(restored.db_path)) as db:
             assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
             assert db.execute("PRAGMA foreign_key_check").fetchall() == []
-            assert db.execute("PRAGMA user_version").fetchone() == (2,)
+            assert db.execute("PRAGMA user_version").fetchone() == (3,)
         for name, record in json.loads(cipher.decrypt(archive.read_bytes())).items():
             path = restored.key_store_path / name
             path.touch(mode=0o600, exist_ok=False)

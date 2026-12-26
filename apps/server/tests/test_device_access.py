@@ -1,0 +1,140 @@
+"""Check local recovery and the server authorization matrix."""
+import os
+import secrets
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+
+from snr_server.main import create_app
+from snr_server.settings import Settings
+from test_backend import FakeCapture
+from test_crypto import exchange
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Private POSIX key store and TTY")
+def test_local_recovery_and_access_matrix(tmp_path, monkeypatch, uds_client):
+    monkeypatch.setenv("WATARI_DISCOVERY", "0")
+    settings = Settings(db_path=tmp_path / "db", log_dir=tmp_path / "log",
+                        owner_login="owner@example.invalid", public_origin="https://host.example.invalid",
+                        crypto_mode="REQUIRED", crypto_experimental=True, hls_protocol="HLS",
+                        hls_cdn_secret=secrets.token_hex(32), key_store_path=tmp_path / "keys",
+                        host_rtsp_port=18554)
+    capture = FakeCapture()
+    disconnected = []
+    monkeypatch.setattr(capture, "disconnect_publisher", lambda row: disconnected.append(row["id"]), raising=False)
+    app = create_app(settings, capture)
+    env = {
+        "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"),
+        "SNR_OWNER_LOGIN": settings.owner_login, "SNR_PUBLIC_ORIGIN": settings.public_origin,
+        "SNR_CRYPTO_MODE": "REQUIRED", "SNR_CRYPTO_EXPERIMENTAL": "1", "SNR_HLS_PROTOCOL": "HLS",
+        "SNR_HLS_CDN_SECRET": settings.hls_cdn_secret, "SNR_DB_PATH": str(settings.db_path),
+        "SNR_KEY_STORE_PATH": str(settings.key_store_path),
+    }
+    cli = [sys.executable, "-m", "snr_server.infrastructure.crypto.local_admin"]
+
+    def local(*args, expected=0):
+        master, slave = os.openpty()
+        try:
+            result = subprocess.run([*cli, *map(str, args)], env=env, stdin=slave,
+                                    stdout=slave, stderr=slave, timeout=10)
+            assert result.returncode == expected, args[0]
+        finally:
+            os.close(slave)
+            os.close(master)
+
+    cameras = "/api/v1/shinigami"
+    challenge = "/api/v1/crypto/auth/challenge"
+    sessions = "/api/v1/sessions"
+    with uds_client(app) as client:
+        client.headers.update({"X-SNR-User": settings.owner_login, "Origin": settings.public_origin})
+
+        def enroll():
+            device = app.state.crypto.keys.issue(settings.public_origin)
+            exchange(client, device, "enroll")
+            local("approve", device["device"])
+            assert client.post(challenge, json={"device": device["device"]}).status_code == 403
+            return device
+
+        def login(device):
+            answer, _ = exchange(client, device, "auth")
+            return {"X-SNR-Device-Session": answer["session"]}
+
+        admin, reader, other, replacement = [enroll() for _ in range(4)]
+        aid, rid, oid, nid = [d["device"] for d in (admin, reader, other, replacement)]
+        assert subprocess.run([*cli, "init-admin", aid], env=env, capture_output=True,
+                              input=b"", timeout=10).returncode == 2
+        local("init-admin", aid, "--camera", 99, expected=2)
+        local("init-admin", aid)
+        local("init-admin", nid, expected=2)
+        local("grant", nid, "--role", "admin", expected=2)
+        active = login(admin)
+        host = {"source_type": "host", "name": "host"}
+        assert client.post(cameras, headers=active, json=host).status_code == 403
+        local("allow-once", aid, "create")
+        assert client.post(cameras, headers=active, json=host).status_code == 201
+        assert client.post(cameras, headers=active, json=host).status_code == 403
+        local("allow-once", aid, "create")
+        assert client.post(cameras, headers=active, json={"device_identifier": "other"}).status_code == 201
+        assert client.get(cameras, headers=active).json() == []
+        local("grant", aid, "--role", "admin", "--camera", 1)
+        local("grant", rid, "--role", "viewer", "--camera", 1)
+        local("grant", oid, "--role", "viewer", "--camera", 2)
+        assert client.get(cameras, headers=active).status_code == 403
+        active, viewer, sibling = [login(d) for d in (admin, reader, other)]
+        for headers, allowed, denied in [(active, 1, 2), (viewer, 1, 2), (sibling, 2, 1)]:
+            assert [c["id"] for c in client.get(cameras, headers=headers).json()] == [allowed]
+            assert client.get(f"{cameras}/{allowed}/status", headers=headers).status_code == 200
+            for tail in ("", "/status", "/endpoints"):
+                assert client.get(f"{cameras}/{denied}{tail}", headers=headers).status_code == 403
+            assert client.get(f"/streams/secure/live/camera-{denied}/index.m3u8",
+                              headers=headers).status_code == 403
+            assert client.post(sessions, headers=headers,
+                               json={"shinigami_id": denied, "protocol": "HLS"}).status_code == 403
+        row = app.state.store.one("SELECT * FROM shinigami WHERE id=1")
+        credentials = cameras + "/1/publish-credentials"
+        for headers in (active, viewer, sibling):
+            assert client.post(credentials, headers=headers, json={}).status_code == 403
+            assert client.post(cameras+"/1/disable", headers=headers, json={}).status_code == 403
+        assert app.state.store.one("SELECT * FROM shinigami WHERE id=1") == row
+        assert app.state.store.all("SELECT * FROM host_publisher") == []
+        assert disconnected == []
+        assert client.get("/api/v1/death-note", headers=viewer).status_code == 403
+        assert client.get("/api/v1/death-note", headers=active).status_code == 200
+        session = client.post(sessions, headers=viewer, json={"shinigami_id": 1, "protocol": "HLS"})
+        assert session.status_code == 201
+        heartbeat = f"{sessions}/{session.json()['session_id']}/heartbeat"
+        assert client.post(heartbeat, headers=active, json={}).status_code == 403
+        assert client.post(heartbeat, headers=viewer, json={}).status_code == 200
+
+        local("allow-once", rid, "credentials", "--camera", 1, expected=2)
+        local("allow-once", aid, "credentials", "--camera", 2, expected=2)
+        local("allow-once", aid, "credentials", "--camera", 1)
+        app.state.store.execute("UPDATE device_action SET expires_at=0 WHERE device_id=?", (aid,))
+        assert client.post(credentials, headers=active, json={}).status_code == 403
+        assert app.state.store.all("SELECT * FROM host_publisher") == []
+        local("allow-once", aid, "credentials", "--camera", 1)
+        assert client.post(credentials, headers=viewer, json={}).status_code == 403
+        assert client.post(cameras+"/1/disable", headers=active, json={}).status_code == 403
+        assert client.post(credentials, headers=active, json={}).status_code == 200
+        assert client.post(credentials, headers=active, json={}).status_code == 403
+        assert disconnected == [1]
+        local("allow-once", aid, "update", "--camera", 1)
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            results = list(workers.map(lambda description: client.patch(
+                cameras+"/1", headers=active, json={"description": description}).status_code,
+                ("first", "second")))
+        assert sorted(results) == [200, 403]
+
+        local("recover-admin", aid, nid, "--camera", 99, expected=2)
+        assert client.get(cameras, headers=active).status_code == 200
+        local("recover-admin", aid, nid, "--camera", 2)
+        assert client.get(cameras, headers=active).status_code == 403
+        assert client.post(challenge, json={"device": aid}).status_code == 403
+        assert [c["id"] for c in client.get(cameras, headers=login(replacement)).json()] == [2]
+        assert client.get(cameras, headers=sibling).status_code == 200
+        local("revoke", rid)
+        assert client.post(heartbeat, headers=viewer, json={}).status_code == 403
+        assert client.get(cameras, headers=sibling).status_code == 200
