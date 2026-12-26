@@ -82,6 +82,8 @@ docker compose exec backend python -m snr_server.infrastructure.crypto.local_adm
 
 Subsequent requests fail; bytes already delivered or buffered cannot be recalled. Forget local key only deletes browser storage, not the server registration. Revoke an old device before issuing a replacement QR.
 
+The local CLI reports app access, how many playback sessions ended, and the key outcome. If database or key storage needs attention, restore access to that store and retry `revoke` with the same device ID. Verify removal of the Tailnet node and rejection of a fresh connection separately. While either action is incomplete, close the affected Serve route and retest the failed action. [Stage 1 acceptance checklist](../SECURITY-STAGE-1-ACCEPTANCE.ko.md)
+
 ## 4. Remote test
 
 Use only authorized devices on a restricted Tailnet. Disable local dev and synthetic source, set the actual owner login and HTTPS Serve origin, and recreate the entire stack. The QR origin must match that HTTPS URL. Issue a distinct QR for each device. Complete bypass, spoofing, tampering, revocation and real playback tests before any production use. Never enable Funnel or public port forwarding.

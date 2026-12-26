@@ -82,6 +82,8 @@ docker compose exec backend python -m snr_server.infrastructure.crypto.local_adm
 
 폐기 이후 신규 요청과 암호화 세션의 접근은 거부된다. 이미 전송되었거나 클라이언트에 버퍼링된 영상은 회수할 수 없다. Client의 Forget local key는 로컬 키만 삭제하며 서버 폐기와 별개다. 키 재발급은 기존 기기 폐기 후 새로운 QR로 등록한다.
 
+로컬 CLI는 앱 권한, 종료한 재생 세션 수, 키 처리 결과를 표시한다. DB나 키 저장소 문제가 있으면 안내된 저장소의 접근을 회복하고 같은 기기 ID로 `revoke`를 다시 실행한다. Tailnet 노드 회수와 새 접속 거부는 별도로 확인해야 한다. 앱 처리 또는 Tailnet 회수가 미완료이면 해당 Serve 경로를 닫고 실패한 조치를 재검증한다. [1단계 인수 체크리스트](../SECURITY-STAGE-1-ACCEPTANCE.ko.md)
+
 ## 4. 원격 시험 조건
 
 검증된 Tailnet의 승인된 기기로만 시험한다. 로컬 모드와 합성 소스를 끄고 `SNR_OWNER_LOGIN`, `SNR_PUBLIC_ORIGIN`을 실제 HTTPS Serve Origin으로 지정한 후 전체 스택을 재생성한다. QR의 Origin은 해당 URL과 정확히 일치한다. 기기마다 별도 QR을 발급한다. 운영 전에는 평문 우회, 헤더 위조, 변조, 폐기, 실제 재생 시험이 필요하다. Funnel 또는 공용 포트 포워딩을 사용하지 않는다.
