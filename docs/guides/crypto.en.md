@@ -2,7 +2,7 @@
 
 **English** | [한국어](crypto.ko.md)
 
-Version 0.0.3 / SNR-HLS-GCM-1. OFF by default. Independent review and mobile and Tailnet acceptance are pending. Keep existing Tailscale Grants and HTTPS.
+Version 0.0.3 / SNR-HLS-GCM-1. OFF is available only for isolated local compatibility. Remote startup requires REQUIRED. Independent review and mobile and Tailnet acceptance are pending. Keep existing Tailscale Grants and HTTPS.
 
 ## 1. Isolated local test
 
@@ -56,7 +56,7 @@ docker compose exec backend python -m snr_server.infrastructure.crypto.local_adm
 
 Repeat `--camera` for each allowed camera. The supplied list replaces the previous list. Omit it to grant access to zero cameras. Designate one administrator at a time. For an empty installation, run `init-admin` without a camera and approve the first camera registration with `allow-once ADMIN_DEVICE_ID create`. After registering it, assign playback access with `grant ADMIN_DEVICE_ID --role admin --camera CAMERA_ID`.
 
-Select Authenticate on the client and play HLS in Monitor. Reauthenticate after access changes, session expiration at 30 minutes, or backend restart. The UI may still display management controls until the work in 1.3. The server enforces access.
+Select Authenticate on the client and play HLS in Monitor. Reauthenticate after access changes, session expiration at 30 minutes, or backend restart. Viewer devices see assigned cameras and playback controls. Administrator history and diagnostics are limited to assigned cameras. The server checks the same permission when it receives a control or video request.
 
 ### Approve a sensitive management request
 

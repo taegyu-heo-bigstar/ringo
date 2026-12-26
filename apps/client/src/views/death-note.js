@@ -7,10 +7,11 @@ export function duration(seconds) {
     const n = Math.floor(seconds || 0);
     return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,"0")).join(":");
 }
-export function createHistory() {
+export function createHistory(accessEpoch) {
     let offset=0;
     const pageSize=50;
 async function refreshHistory() {
+    const epoch=accessEpoch();
     const qs = new URLSearchParams({limit:String(pageSize),offset:String(offset)});
     for (const [id,key] of [["filter-camera","shinigami_id"],["filter-ip","ip_address"],["filter-status","status"],["filter-protocol","protocol"]]) {
         if ($(id).value.trim()) qs.set(key,$(id).value.trim());
@@ -19,6 +20,7 @@ async function refreshHistory() {
         if ($(id).value) qs.set(key,new Date($(id).value).toISOString());
     }
     const rows = await api("/death-note?" + qs);
+    if (epoch!==accessEpoch()) return;
     const target = $("history"); target.replaceChildren();
     if (!rows.length) {
         const tr = element("tr"), td = element("td","No records"); td.colSpan = 9; tr.append(td); target.append(tr);
@@ -29,7 +31,10 @@ async function refreshHistory() {
             formatTime(row.ended_at,row.end_time_estimated),duration(row.duration_seconds),
             row.status === "ACTIVE" ? "Alive" : row.status,row.cause_of_death || "—"];
         values.forEach((v,i) => tr.append(element("td",v,i===7?"cause":"")));
-        const td = element("td"); td.append(button("Details",async () => displayObject("history-detail",await api("/death-note/"+row.id))));
+        const td = element("td"); td.append(button("Details", async () => {
+            const detail = await api("/death-note/"+row.id);
+            if (epoch===accessEpoch()) displayObject("history-detail", detail);
+        }));
         tr.append(td); target.append(tr);
     }
     $("page-number").textContent = "Page " + (Math.floor(offset/pageSize)+1);

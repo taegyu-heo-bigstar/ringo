@@ -39,7 +39,10 @@ export async function enroll(payload) {
 export async function authenticate() {
     const row=await loadDevice();
     if (!row||row.origin!==location.origin) throw new Error("Register this device first");
-    if (active) await logout();
+    if (active) {
+        try { await logout(); }
+        catch (error) { if (error.status!==403) throw error; }
+    }
     const {answer,context}=await exchange(row.device,row.master,"auth");
     if (!Number.isFinite(answer.expires_in)||answer.expires_in<=0||answer.expires_in>1800) throw new Error("Invalid session lifetime");
     active={token:answer.session,mediaKey:await derive(row.master,context,"media"),

@@ -208,12 +208,20 @@ def browser_test():
                 state="visible",timeout=15000)
             stage="local approval"
             change("approve",device["device"])
-            ids = [row["id"] for row in fixture_cameras()]
-            local_admin("grant", device["device"], "--role", "viewer",
-                        *(arg for cid in ids for arg in ("--camera", cid)))
+            cid = next(row["id"] for row in fixture_cameras() if row["device_identifier"] == "testsrc2")
+            local_admin("grant", device["device"], "--role", "viewer", "--camera", cid)
             stage="browser authentication"
             page.locator("#device-auth").click()
             page.wait_for_selector("#monitor",state="visible",timeout=15000)
+            stage="scoped viewer controls"
+            page.locator('nav button[data-page="shinigami"]').click()
+            page.locator(".camera-card").wait_for(state="visible")
+            assert page.locator(".camera-card").count() == 1
+            assert not page.locator("#new-camera").is_visible()
+            assert not page.get_by_role("button", name="Edit", exact=True).is_visible()
+            assert not page.locator('nav button[data-page="death-note"]').is_visible()
+            assert not page.locator('nav button[data-page="diagnostics"]').is_visible()
+            page.locator('nav button[data-page="monitor"]').click()
             stage="browser playback"
             page.locator("#camera-select option:not([value='']):not([value='0'])").first.wait_for(
                 state="attached",timeout=15000)
@@ -228,8 +236,14 @@ def browser_test():
             assert any(x.startswith(PREFIX) and not x.endswith(".m3u8") for x in paths)
             assert not any(x.startswith("/streams/hls/") for x in paths)
             page.locator("#stop").click()
+            stage="close viewer session"
+            page.locator('nav button[data-page="settings"]').click()
+            assert not page.locator("#find-misa").is_visible()
+            page.locator("#device-logout").click()
+            page.locator("#enrollment-status").filter(has_text="Device session closed").wait_for(state="visible")
+            assert page.locator(".camera-card").count() == 0
             browser.close()
-            print("Chromium registration, Web Crypto and decoded encrypted HLS playback passed")
+            print("Chromium registration, viewer controls, session close and decoded encrypted HLS playback passed")
     except Exception as exc:
         # Never emit Playwright call logs: enrollment values may be present.
         raise SystemExit("Browser encrypted integration failed at "+stage+" ("+type(exc).__name__+")") from None

@@ -105,6 +105,28 @@ def test_local_recovery_and_access_matrix(tmp_path, monkeypatch, uds_client):
         assert client.get("/api/v1/death-note", headers=active).status_code == 200
         session = client.post(sessions, headers=viewer, json={"shinigami_id": 1, "protocol": "HLS"})
         assert session.status_code == 201
+        foreign = client.post(sessions, headers=sibling, json={"shinigami_id": 2, "protocol": "HLS"})
+        assert foreign.status_code == 201
+        rows = app.state.store.all("SELECT id,shinigami_id FROM death_note ORDER BY shinigami_id")
+        first, second = [row["id"] for row in rows]
+        assert client.get("/api/v1/access", headers=active).json() == {"role": "admin"}
+        assert client.get("/api/v1/access", headers=viewer).json() == {"role": "viewer"}
+        assert client.get("/api/v1/access").status_code == 403
+        assert [row["id"] for row in client.get("/api/v1/death-note?limit=1", headers=active).json()] == [first]
+        assert client.get("/api/v1/death-note?shinigami_id=2", headers=active).json() == []
+        assert client.get(f"/api/v1/death-note/{second}", headers=active).status_code == 404
+        assert client.get(f"/api/v1/death-note/{first}", headers=active).status_code == 200
+        app.state.faults.observe("STR_NOT_READY", True, 1)
+        app.state.faults.observe("STR_NOT_READY", True, 2)
+        app.state.supervisor.retries = {1: {"attempts": 1, "next": 0}, 2: {"attempts": 1, "next": 0}}
+        diagnostics = client.get("/api/v1/system/status", headers=active).json()
+        assert diagnostics["active_sessions"] == 1 and set(diagnostics["recovery"]) == {"1"}
+        assert {item["camera_id"] for item in diagnostics["faults"]["active"]} == {1}
+        faults = client.get("/api/v1/system/faults?limit=1", headers=active).json()
+        assert [item["camera_id"] for item in faults["recent"]] == [1]
+        assert all(d["identifier"] != "other" for d in client.get("/api/v1/devices/cameras", headers=active).json())
+        for route in ("/api/v1/system/status", "/api/v1/system/faults", "/api/v1/devices/cameras"):
+            assert client.get(route, headers=viewer).status_code == 403
         heartbeat = f"{sessions}/{session.json()['session_id']}/heartbeat"
         assert client.post(heartbeat, headers=active, json={}).status_code == 403
         assert client.post(heartbeat, headers=viewer, json={}).status_code == 200

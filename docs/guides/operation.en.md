@@ -20,7 +20,7 @@ down preserves the named volume; down -v deletes the database and capture logs. 
 Use rootful Docker and a host [Serve implementation with Unix socket support](https://github.com/tailscale/tailscale/blob/main/ipn/ipnlocal/serve.go). Keep remote access closed if the installed version cannot proxy to `unix:`. Never use TCP 8080 as a Serve target, enable Funnel or forward a public port. The Compose loopback mapping `127.0.0.1:8080` has a web listener only in local development. TCP clients cannot supply a trusted login.
 
 1. Inspect `tailscale status` and `tailscale serve status`. Before changing modes, stop only the matching Ringo route by appending `off` to its [original Serve command](https://tailscale.com/docs/reference/tailscale-cli/serve). Preserve other routes. Reserve the HTTPS root for Ringo and restrict it to approved devices with [Grants](https://tailscale.com/docs/features/access-control/grants) and the host firewall.
-2. Set the exact owner login and HTTPS origin in `.env`. Use a dedicated, root-owned directory outside the checkout for remote use. Compose mounts `${SNR_SERVE_DIR:-./runtime/serve}` at `/run/ringo-serve`. No untrusted user may write to this directory or replace its parents.
+2. Set the exact owner login and HTTPS origin in `.env`. Remote startup requires the experimental REQUIRED profile and a fresh private internal HLS credential. Follow the [encryption guide](crypto.en.md) for credential generation and device approval. Use a dedicated, root-owned directory outside the checkout for remote use. Compose mounts `${SNR_SERVE_DIR:-./runtime/serve}` at `/run/ringo-serve`. No untrusted user may write to this directory or replace its parents.
 
 ```dotenv
 SNR_LOCAL_DEV=0
@@ -28,6 +28,10 @@ SNR_ENABLE_TEST_SOURCE=0
 SNR_OWNER_LOGIN=your-login@example.com
 SNR_PUBLIC_ORIGIN=https://your-host.your-tailnet.ts.net
 SNR_SERVE_DIR=/run/ringo-serve
+SNR_CRYPTO_MODE=REQUIRED
+SNR_CRYPTO_EXPERIMENTAL=1
+SNR_HLS_PROTOCOL=HLS
+SNR_HLS_VARIANT=fmp4
 ```
 
 3. Recreate the whole stack, preserving the DB and key volumes. Check both socket paths. Recreate the host directory at boot because `/run` is temporary.

@@ -59,7 +59,7 @@
 
 [Mermaid source](diagrams/sources/SDS/01.mmd)
 
-영상 경로: Camera → FFmpeg → MediaMTX → Client Player → Display. 영상 데이터는 FastAPI 및 SQLite를 경유하지 않는다.
+HLS는 Camera → FFmpeg → MediaMTX → FastAPI → Nginx → Client Player 순서로 전달된다. SQLite는 카메라 상태와 접근 권한을 확인하는 데 사용한다.
 제어 경로: Client → Tailscale → Serve → Nginx → FastAPI → Service → Repository → SQLite.
 HLS/LL-HLS 및 WebRTC 시그널링은 HTTP 프록시 경유, WebRTC 미디어는 별도 Tailnet 경로, RTSP 시험은 승인된 TCP/UDP 경로를 이용한다.
 
@@ -260,7 +260,7 @@ PWA: manifest.json, 192×192 및 512×512 아이콘, HTTPS, standalone. 초기 S
 | /streams/hls/ | HLS |
 | /streams/webrtc/ | WebRTC 시그널링 |
 
-미디어 관리 API 외부 직접 노출 금지. 하위 경로 재작성 및 Location 헤더 검증. 영상 응답에 불필요한 버퍼링/캐싱 배제.
+미디어 관리 API는 내부에 둔다. HLS 경로와 리디렉션 대상을 검증한다. FastAPI는 한 HLS 리소스를 최대 32 MiB까지 읽고, 응답을 보내기 직전에 현재 카메라 상태를 확인한다. REQUIRED에서는 당시 기기 세션과 카메라 권한도 다시 확인한다. 영상 응답은 캐시하지 않는다.
 
 - Grants 및 Host 방화벽으로 승인된 개인 장치만 접근. 기존 포괄 허용 정책 우회 여부 점검.
 - 초기에는 허가된 관리자 장치만 관리 UI 접근. 향후 읽기/관리 권한 구분.

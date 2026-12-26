@@ -32,8 +32,8 @@ location /streams/secure/ {
 }
 location /streams/hls/ {
     absolute_redirect off;
-    proxy_pass http://127.0.0.1:8888/;
-    proxy_pass_request_headers off;
+    proxy_pass http://ringo_api;
+    include identity.inc;
     proxy_set_header Cookie $http_cookie;
     proxy_set_header Range $http_range;
     proxy_http_version 1.1;
@@ -41,9 +41,7 @@ location /streams/hls/ {
     proxy_request_buffering off;
     proxy_cache off;
     proxy_read_timeout 60s;
-    # MediaMTX cookie-check redirects must stay under the authenticated prefix.
-    proxy_redirect ~^(/live/.*)$ /streams/hls$1;
-    proxy_redirect ~^https?://127\.0\.0\.1:8888(/live/.*)$ /streams/hls$1;
+    # The backend rewrites redirects. Preserve MediaMTX's viewer cookie scope.
     proxy_cookie_path ~^(/live/.*)$ /streams/hls$1;
     proxy_hide_header Access-Control-Allow-Origin;
     proxy_hide_header Cache-Control;

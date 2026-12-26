@@ -27,7 +27,7 @@ Docker Compose를 기본 배포 경로로 사용한다. 본 문서는 Windows �
 
 제어: Browser → Tailscale Serve → Nginx → FastAPI → SQLite
 
-관리 API는 영상 데이터를 중계하지 않는다. 상세 설계는 [SDS](../SDS.md)를 참조한다.
+FastAPI는 HLS 응답마다 접근 권한을 확인한다. 상세 설계는 [SDS](../SDS.md)를 참조한다.
 
 ## 로컬 개발 환경
 
@@ -91,12 +91,13 @@ sudo install -d -o root -g root -m 0711 /run/ringo-serve
 sudo install -d -o ringo -g ringo -m 0700 /run/ringo-serve/private /run/ringo-api
 ```
 
-위에서 설명한 대로 MediaMTX를 루프백에서 실행한다. 준비한 저장소에서 `ringo` 계정으로 가상 환경을 활성화하고 Uvicorn을 시작한다. 로그인과 HTTPS 원점은 실제 값으로 교체한다.
+MediaMTX는 `MTX_HLSVARIANT=fmp4`로 루프백에서 실행한다. 두 서비스의 비공개 환경에서 `MTX_HLSCDNSECRET`과 `SNR_HLS_CDN_SECRET`에 같은 내부 자격을 공급한다. 생성·입력 방법은 [암호화 안내](crypto.ko.md)를 따른다. 준비한 저장소에서 `ringo` 계정으로 가상 환경을 활성화하고 Uvicorn을 시작한다. 로그인과 HTTPS 원점은 실제 값으로 교체한다.
 
 ```bash
 export SNR_LOCAL_DEV=0 SNR_ENABLE_TEST_SOURCE=0
 export SNR_OWNER_LOGIN=your-login@example.com
 export SNR_PUBLIC_ORIGIN=https://your-host.your-tailnet.ts.net
+export SNR_CRYPTO_MODE=REQUIRED SNR_CRYPTO_EXPERIMENTAL=1 SNR_HLS_PROTOCOL=HLS
 python -m uvicorn snr_server.main:app --app-dir apps/server/src --uds /run/ringo-api/api.sock --workers 1 --no-proxy-headers
 ```
 

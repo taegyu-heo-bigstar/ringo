@@ -1,8 +1,10 @@
 """Experimental device-auth and encrypted HLS endpoints; no HTTP key issuance."""
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field, ConfigDict
+from http.client import HTTPException
 from ..domain.errors import fail
-from ..infrastructure.crypto.media import fetch_resource, validate_name, UnsupportedMedia
+from ..infrastructure.crypto.media import fetch_resource, fetch_local_hls, validate_name, UnsupportedMedia
+from ..application.device_access import camera_scope
 
 class ChallengeInput(BaseModel):
     model_config=ConfigDict(extra="forbid")
@@ -54,6 +56,28 @@ def crypto_router(crypto,cameras):
     def crypto_status():
         return crypto.status()
 
+    @router.api_route("/streams/hls/live/camera-{cid}/{name}", methods=["GET", "HEAD"], include_in_schema=False)
+    def local_hls(cid: int, name: str, request: Request):
+        if crypto.settings.crypto_mode != "OFF" or not crypto.settings.local_dev:
+            fail(403, "Plain media disabled")
+        if request.url.path != f"/streams/hls/live/camera-{cid}/{name}":
+            fail(403, "Non-canonical media path")
+        cameras.playable(cid)
+        try:
+            status, headers, data = fetch_local_hls(cid, name, request.url.query, request.headers, request.method)
+        except UnsupportedMedia:
+            fail(403, "Unsupported media resource")
+        except (OSError, ValueError, HTTPException):
+            fail(503, "Media unavailable")
+        cameras.playable(cid)
+        result = Response(data, status_code=status)
+        for key, value in headers:
+            if key == "set-cookie":
+                result.headers.append(key, value)
+            else:
+                result.headers[key] = value
+        return result
+
     @router.get("/streams/secure/live/camera-{cid}/{name}",include_in_schema=False)
     def media(cid:int,name:str,request:Request):
         enabled()
@@ -63,9 +87,7 @@ def crypto_router(crypto,cameras):
             validate_name(name)
         except UnsupportedMedia:
             fail(403,"Unsupported media resource")
-        row=cameras.camera(cid)
-        if not row["enabled"]:
-            fail(403,"Camera disabled")
+        cameras.playable(cid, camera_scope(request))
         path=f"/streams/secure/live/camera-{cid}/{name}"
         if request.url.path!=path:
             fail(403,"Non-canonical media path")
@@ -79,10 +101,10 @@ def crypto_router(crypto,cameras):
         except (OSError,ValueError):
             crypto.faults.event("STR_NOT_READY",camera_id=cid)
             fail(503,"Media unavailable")
-        # Recheck state after the upstream fetch; bytes already in flight cannot be recalled.
-        if not cameras.camera(cid)["enabled"]:
-            fail(403,"Camera disabled")
         envelope=crypto.seal(session,counter,data,aad)
+        # Check both the current grant and camera state after fetching and sealing.
+        current = crypto.require(session.token)
+        crypto.access.require_playable(current, cid)
         return Response(envelope,media_type="application/octet-stream",headers={"Cache-Control":"no-store"})
 
     return router

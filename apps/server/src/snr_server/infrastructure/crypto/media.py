@@ -1,9 +1,10 @@
 """Bounded, complete-resource HLS prototype. Fixed loopback origin only."""
 import http.cookiejar
+from http.client import HTTPConnection
 import re
 import urllib.error
 import urllib.request
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 from threading import BoundedSemaphore
 
 ORIGIN="http://127.0.0.1:8888"
@@ -75,4 +76,44 @@ def fetch_resource(cid,name,cdn_secret):
             validate_playlist(data)
         return data
     finally:
+        SLOTS.release()
+
+
+def fetch_local_hls(cid, name, query, headers, method):
+    """Fetch one bounded HLS response for the isolated compatibility profile."""
+    validate_name(name)
+    prefix = f"/live/camera-{cid}/"
+    if not re.fullmatch(r"[A-Za-z0-9._~%=&+-]{0,1024}", query):
+        raise UnsupportedMedia("Invalid HLS query")
+    path = prefix + name + ("?" + query if query else "")
+    upstream_headers = {k: headers[k] for k in ("cookie", "range") if k in headers}
+    if not SLOTS.acquire(blocking=False):
+        raise OSError("Media capacity reached")
+    conn = HTTPConnection("127.0.0.1", 8888, timeout=15)
+    try:
+        conn.request(method, path, headers=upstream_headers)
+        with conn.getresponse() as response:
+            fields = [(k.lower(), v) for k, v in response.getheaders() if k.lower() in
+                      {"content-type", "content-range", "accept-ranges", "set-cookie"}]
+            if response.status in (301, 302, 303, 307, 308):
+                redirect = response.getheader("Location")
+                if not redirect:
+                    raise UnsupportedMedia("Upstream redirect missing location")
+                target = urlsplit(urljoin(ORIGIN + path, redirect))
+                if (target.scheme != "http" or target.netloc != "127.0.0.1:8888"
+                        or not target.path.startswith(prefix) or target.fragment
+                        or not re.fullmatch(r"[A-Za-z0-9._~%=&+-]{0,1024}", target.query)):
+                    raise UnsupportedMedia("Upstream redirect rejected")
+                validate_name(target.path[len(prefix):])
+                location = "/streams/hls" + target.path + ("?" + target.query if target.query else "")
+                fields.append(("location", location))
+                return response.status, fields, b""
+            data = response.read(MAX_BYTES + 1)
+            if len(data) > MAX_BYTES:
+                raise UnsupportedMedia("Media unit too large")
+            if method == "HEAD" and (length := response.getheader("Content-Length")) and length.isdecimal():
+                fields.append(("content-length", length))
+            return response.status, fields, data
+    finally:
+        conn.close()
         SLOTS.release()

@@ -11,6 +11,7 @@ from ..infrastructure.persistence.database import utcnow
 from types import SimpleNamespace
 
 from ..domain.identity import request_identity
+from .device_access import camera_scope, require_camera
 
 def session_service(store, settings, faults, control_lock, protocols, cameras):
     camera = cameras.camera
@@ -23,9 +24,7 @@ def session_service(store, settings, faults, control_lock, protocols, cameras):
                 or row.get("device_id") != getattr(request.state,"crypto_device",None)):
             faults.event("SEC_SESSION_OWNER_MISMATCH")
             fail(403, "Session owner mismatch")
-        grant = getattr(request.state, "device_grant", None)
-        if grant:
-            grant.require_camera(row["shinigami_id"])
+        require_camera(camera_scope(request), row["shinigami_id"])
         return row
 
     def expire():
@@ -36,9 +35,7 @@ def session_service(store, settings, faults, control_lock, protocols, cameras):
             faults.event("SES_HEARTBEAT_TIMEOUT", count=count)
 
     def create_session(body: SessionInput, request: Request):
-        grant = getattr(request.state, "device_grant", None)
-        if grant:
-            grant.require_camera(body.shinigami_id)
+        require_camera(camera_scope(request), body.shinigami_id)
         with control_lock:
             row = camera(body.shinigami_id)
             if not row["enabled"] or body.protocol not in protocols:
@@ -74,12 +71,19 @@ def session_service(store, settings, faults, control_lock, protocols, cameras):
             faults.event("PLY_PLAYBACK_FAILED", find_session(sid, request)["shinigami_id"], source="session")
         return present_session(find_session(sid, request))
 
-    def history(shinigami_id: int | None = None, ip_address: str | None = None,
+    def history(request: Request, shinigami_id: int | None = Query(None, gt=0, le=2**63-1),
+                ip_address: str | None = None,
                 protocol: Protocol | None = None, status: Status | None = None,
                 started_from: datetime | None = None, started_to: datetime | None = None,
                 limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
         expire()
+        scope = camera_scope(request)
         conditions, params = [], []
+        if scope is not None:
+            if not scope.cameras:
+                return []
+            conditions.append("d.shinigami_id IN (" + ",".join("?" for _ in scope.cameras) + ")")
+            params.extend(sorted(scope.cameras))
         for key, value in (("shinigami_id",shinigami_id),("ip_address",ip_address),
                            ("protocol",protocol),("status",status)):
             if value is not None:
@@ -98,11 +102,14 @@ def session_service(store, settings, faults, control_lock, protocols, cameras):
                          (*params,limit,offset))
         return [present_session(row) for row in rows]
 
-    def history_detail(rid: int):
+    def history_detail(rid: int, request: Request):
         expire()
+        if not 0 < rid <= 2**63-1:
+            fail(404, "Record not found")
         row = store.one("""SELECT d.*,s.name AS shinigami_name FROM death_note d
             JOIN shinigami s ON s.id=d.shinigami_id WHERE d.id=?""", (rid,))
-        if not row:
+        scope = camera_scope(request)
+        if not row or (scope is not None and not scope.can_view(row["shinigami_id"])):
             fail(404, "Record not found")
         return present_session(row)
 

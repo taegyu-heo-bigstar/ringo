@@ -25,27 +25,22 @@ ORIGIN = "https://host.example.invalid"
 
 
 @pytest.fixture
-def remote(tmp_path, monkeypatch):
+def required(tmp_path, monkeypatch):
     monkeypatch.setenv("WATARI_DISCOVERY", "0")
-    return Settings(db_path=tmp_path / "db", log_dir=tmp_path / "logs",
-                    owner_login=OWNER["X-SNR-User"], public_origin=ORIGIN)
-
-
-@pytest.fixture
-def required(remote, tmp_path):
     if os.name != "posix":
         pytest.skip("POSIX key storage")
     with TemporaryDirectory(dir=tmp_path) as keys:
-        yield replace(remote, crypto_mode="REQUIRED", crypto_experimental=True,
-                      hls_protocol="HLS", hls_cdn_secret=secrets.token_hex(32),
-                      key_store_path=Path(keys))
+        yield Settings(db_path=tmp_path / "db", log_dir=tmp_path / "logs",
+                       owner_login=OWNER["X-SNR-User"], public_origin=ORIGIN,
+                       crypto_mode="REQUIRED", crypto_experimental=True,
+                       hls_protocol="HLS", hls_cdn_secret=secrets.token_hex(32), key_store_path=Path(keys))
 
 
 @pytest.mark.parametrize("peer", [("127.0.0.1", 50000), ("::1", 50000), ("192.0.2.1", 50000),
                                   ("testclient", 50000), None])
-def test_direct_transport_cannot_claim_proxy_identity(remote, peer):
+def test_direct_transport_cannot_claim_proxy_identity(required, peer):
     # Even client=None is insufficient when the server address is a TCP endpoint.
-    app = create_app(replace(remote, host_rtsp_port=8554), FakeCapture())
+    app = create_app(replace(required, host_rtsp_port=8554), FakeCapture())
     with TestClient(app, client=peer) as client:
         client.headers.update({**OWNER, "Origin": ORIGIN, "X-Forwarded-For": "127.0.0.1"})
         for path in (HEALTH, POLICY, CAMERAS):
@@ -55,8 +50,8 @@ def test_direct_transport_cannot_claim_proxy_identity(remote, peer):
         assert client.post(RTSP, json=READ).status_code == 403
 
 
-def test_local_dev_never_uses_the_remote_socket(remote, uds_client):
-    local = replace(remote, local_dev=True, owner_login="", public_origin="")
+def test_local_dev_never_uses_the_remote_socket(tmp_path, uds_client):
+    local = Settings(local_dev=True, db_path=tmp_path/"db", log_dir=tmp_path/"logs")
     app = create_app(local, FakeCapture())
     with uds_client(app) as client:
         assert client.get(HEALTH).status_code == 403
@@ -65,13 +60,13 @@ def test_local_dev_never_uses_the_remote_socket(remote, uds_client):
             assert client.get(HEALTH).status_code == expected
 
 
-def test_reject_ambiguous_proxy_headers(remote, uds_client):
-    with uds_client(create_app(remote, FakeCapture())) as client:
+def test_reject_ambiguous_proxy_headers(required, uds_client):
+    with uds_client(create_app(required, FakeCapture())) as client:
         headers = [*OWNER.items(), ("Origin", ORIGIN), ("Sec-Fetch-Site", "same-origin")]
         assert client.get(HEALTH, headers=headers).status_code == 200
         for name, value in (
-            ("x-snr-user", remote.owner_login), ("X-SNR-User", "another"),
-            ("Tailscale-User-Login", remote.owner_login), ("Tailscale-User-Name", "someone"),
+            ("x-snr-user", required.owner_login), ("X-SNR-User", "another"),
+            ("Tailscale-User-Login", required.owner_login), ("Tailscale-User-Name", "someone"),
             ("Tailscale-User-Profile-Pic", "pic"), ("X-SNR-Forwarded-IP", "100.64.0.1"),
             ("X-SNR-URI", "/"), ("origin", ORIGIN), ("Origin", "https://other.invalid"),
             ("sec-fetch-site", "cross-site"),
@@ -81,7 +76,7 @@ def test_reject_ambiguous_proxy_headers(remote, uds_client):
             assert response.headers["cache-control"] == "no-store"
         for extra in ({"Origin": "https://other.invalid"}, {"Sec-Fetch-Site": "cross-site"},
                       {"Sec-Fetch-Site": "same-origin, cross-site"}, {"Origin": ORIGIN + ", " + ORIGIN},
-                      {"X-SNR-User": remote.owner_login + ", another"}):
+                      {"X-SNR-User": required.owner_login + ", another"}):
             assert client.get(HEALTH, headers={**OWNER, **extra}).status_code == 403
 
 

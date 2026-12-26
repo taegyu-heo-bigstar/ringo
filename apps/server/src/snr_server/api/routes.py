@@ -6,6 +6,8 @@ import re
 from ..domain.errors import fail
 from ..domain.schemas import ClientFaultInput, MediaAuthInput
 from ..infrastructure.faults import CLIENT_CODES
+from ..infrastructure.crypto.media import UnsupportedMedia, validate_name
+from ..application.device_access import camera_scope, require_camera
 
 def camera_router(cameras):
     router = APIRouter()
@@ -42,25 +44,29 @@ def system_router(store, capture, settings, supervisor, faults, protocols, camer
         return discover("misa")
 
     @router.get("/api/v1/system/status")
-    def system_status():
+    def system_status(request: Request):
+        grant = camera_scope(request)
         snapshot = supervisor.snapshot()
-        snapshot.update({"version":VERSION, "active_sessions": store.one(
-            "SELECT COUNT(*) AS n FROM death_note WHERE status='ACTIVE'")["n"],
-            "protocols": protocols, "faults": faults.snapshot(20)})
+        counts = store.all("""SELECT shinigami_id, COUNT(*) AS n FROM death_note
+            WHERE status='ACTIVE' GROUP BY shinigami_id""")
+        if grant is not None:
+            snapshot["recovery"] = {cid: details for cid, details in snapshot["recovery"].items()
+                                    if grant.can_view(int(cid))}
+        snapshot.update({"version": VERSION, "active_sessions": sum(
+            row["n"] for row in counts if grant is None or grant.can_view(row["shinigami_id"])),
+            "protocols": protocols, "faults": faults.snapshot(20, grant)})
         return snapshot
 
     @router.get("/api/v1/system/faults")
-    def list_faults(limit: int = Query(100, ge=1, le=500)):
-        return faults.snapshot(limit)
+    def list_faults(request: Request, limit: int = Query(100, ge=1, le=500)):
+        return faults.snapshot(limit, camera_scope(request))
 
     @router.post("/api/v1/system/faults/client", status_code=202)
     def client_fault(body: ClientFaultInput, request: Request):
         if body.code not in CLIENT_CODES:
             fail(422, "Unsupported client fault code")
         if body.camera_id is not None:
-            grant = getattr(request.state, "device_grant", None)
-            if grant:
-                grant.require_camera(body.camera_id)
+            require_camera(camera_scope(request), body.camera_id)
             cameras.camera(body.camera_id)
         faults.event(body.code, body.camera_id, source="client_report")
         return {"accepted": True}
@@ -68,23 +74,27 @@ def system_router(store, capture, settings, supervisor, faults, protocols, camer
     @router.get("/internal/access", include_in_schema=False)
     def access(request: Request):
         uri = request.headers.get("x-snr-uri", "")
-        raw_path=urlsplit(uri).path
-        if not uri.startswith("/") or uri.startswith("//") or "%" in raw_path or "\\" in raw_path or "//" in raw_path or any(x in (".","..") for x in raw_path.split("/")):
+        if not uri.startswith("/") or uri.startswith("//") or any(ord(c) < 32 for c in uri):
             fail(403,"Non-canonical gateway path")
-        if settings.crypto_mode=="REQUIRED" and raw_path.startswith("/streams/"):
-            faults.event("CRY_DOWNGRADE_REJECTED")
-            fail(403,"Plain media disabled")
-        if uri.startswith("/streams/"):
-            path = urlsplit(uri).path
-            match = re.fullmatch(r"/streams/(hls|webrtc)/live/camera-([1-9][0-9]*)(/.*)?", path)
+        raw_path=urlsplit(uri).path
+        if "%" in raw_path or "\\" in raw_path or "//" in raw_path or any(x in (".","..") for x in raw_path.split("/")):
+            fail(403,"Non-canonical gateway path")
+        if raw_path.startswith("/streams/"):
+            if settings.crypto_mode != "OFF" or not settings.local_dev:
+                faults.event("CRY_DOWNGRADE_REJECTED")
+                fail(403, "Plain media disabled")
+            match = re.fullmatch(r"/streams/(hls|webrtc)/live/camera-([1-9][0-9]{0,18})(/.*)?",
+                                 raw_path)
             if not match:
                 faults.event("SEC_MEDIA_DENIED")
                 fail(403, "Invalid media path")
             kind, cid, suffix = match.groups()
-            row = store.one("SELECT enabled FROM shinigami WHERE id=?", (int(cid),))
-            if not row or not row["enabled"]:
-                faults.event("SEC_MEDIA_DENIED")
-                fail(403, "Camera disabled or unavailable")
+            cameras.playable(int(cid))
+            if kind == "hls":
+                try:
+                    validate_name((suffix or "")[1:])
+                except UnsupportedMedia:
+                    fail(403, "Invalid HLS resource")
             if kind == "webrtc" and (not settings.webrtc or not re.fullmatch(
                     r"/whep(?:/[A-Za-z0-9_-]+)?", suffix or "")):
                 faults.event("SEC_MEDIA_DENIED")
@@ -101,8 +111,19 @@ def system_router(store, capture, settings, supervisor, faults, protocols, camer
         return metadata("backend")
 
     @router.get("/api/v1/devices/cameras")
-    def devices():
-        return capture.devices()
+    def devices(request: Request):
+        grant = camera_scope(request)
+        devices = capture.devices()
+        if grant is None:
+            return devices
+        hidden = {row["device_identifier"] for row in store.all("SELECT id,device_identifier FROM shinigami")
+                  if not grant.can_view(row["id"])}
+        return [device for device in devices if device["identifier"] not in hidden]
+
+    @router.get("/api/v1/access")
+    def current_access(request: Request):
+        grant = camera_scope(request)
+        return {"role": grant.role if grant is not None else "local"}
 
     @router.get("/api/v1/system/protocols")
     def supported_protocols():

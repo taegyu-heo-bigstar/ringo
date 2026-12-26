@@ -48,6 +48,8 @@ class Settings:
         from urllib.parse import urlsplit
         if self.crypto_mode not in {"OFF","REQUIRED"}:
             raise ValueError("Invalid crypto mode")
+        if not self.local_dev and self.crypto_mode == "OFF":
+            raise ValueError("Remote mode requires device authentication (SNR_CRYPTO_MODE=REQUIRED)")
         if self.crypto_mode=="REQUIRED" and (not self.crypto_experimental or self.hls_protocol!="HLS" or self.webrtc):
             raise ValueError("REQUIRED needs explicit experimental opt-in, HLS and WebRTC disabled")
         if self.crypto_mode=="REQUIRED" and not re.fullmatch(r"[0-9a-f]{64}",self.hls_cdn_secret):

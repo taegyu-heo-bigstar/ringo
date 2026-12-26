@@ -13,6 +13,7 @@ from ..domain.schemas import CameraInput, SessionInput, CloseInput, Protocol, St
 from ..domain.errors import fail
 from ..infrastructure.persistence.database import utcnow
 from types import SimpleNamespace
+from .device_access import camera_scope, require_camera
 
 def camera_service(store, capture, settings, supervisor, control_lock):
     def camera(cid):
@@ -20,6 +21,14 @@ def camera_service(store, capture, settings, supervisor, control_lock):
         if row is None:
             fail(404, "Shinigami not found")
         return row
+
+    def playable(cid, grant=None):
+        if not 0 < cid <= 2**63-1:
+            fail(403, "Camera disabled or unavailable")
+        require_camera(grant, cid)
+        row = store.one("SELECT enabled FROM shinigami WHERE id=?", (cid,))
+        if not row or not row["enabled"]:
+            fail(403, "Camera disabled or unavailable")
 
     def device(identifier):
         match = next((d for d in capture.devices() if d["identifier"] == identifier), None)
@@ -31,9 +40,9 @@ def camera_service(store, capture, settings, supervisor, control_lock):
         return {**row, "enabled": bool(row["enabled"]), "status": capture.status(row)}
 
     def list_shinigami(request: Request):
-        grant = getattr(request.state, "device_grant", None)
+        grant = camera_scope(request)
         rows = store.all("SELECT * FROM shinigami ORDER BY id")
-        return [camera_view(row) for row in rows if grant is None or row["id"] in grant.cameras]
+        return [camera_view(row) for row in rows if grant is None or grant.can_view(row["id"])]
 
     def summon(body: CameraInput):
         with control_lock:
@@ -179,7 +188,7 @@ def camera_service(store, capture, settings, supervisor, control_lock):
             items.append({"protocol": "WebRTC", "url": f"/streams/webrtc/{path}/whep"})
         return items
 
-    return SimpleNamespace(camera=camera, device=device, camera_view=camera_view,
+    return SimpleNamespace(camera=camera, playable=playable, device=device, camera_view=camera_view,
         list_shinigami=list_shinigami, summon=summon, detail=detail, patch=patch,
         enable=enable, disable=disable, status=status, endpoints=endpoints,
         publish_credentials=publish_credentials, authorize_rtsp=authorize_rtsp)

@@ -2,7 +2,7 @@
 
 [English](crypto.en.md) | **한국어**
 
-버전 0.0.3 / SNR-HLS-GCM-1. 기본 OFF. 실제 모바일·Tailnet 인수와 독립 보안 검토는 대기 중이다. 기존 Tailscale Grants와 HTTPS를 유지한다.
+버전 0.0.3 / SNR-HLS-GCM-1. OFF는 격리된 로컬 호환성 시험에만 사용한다. 원격 기동에는 REQUIRED가 필요하다. 실제 모바일·Tailnet 인수와 독립 보안 검토는 대기 중이다. 기존 Tailscale Grants와 HTTPS를 유지한다.
 
 ## 1. 격리된 로컬 시험
 
@@ -56,7 +56,7 @@ docker compose exec backend python -m snr_server.infrastructure.crypto.local_adm
 
 `--camera`를 반복해 여러 카메라를 지정할 수 있다. 목록은 매번 교체하며, 생략하면 시청 가능한 카메라가 없다. 한 번에 관리자 한 대를 지정한다. 빈 설치에서는 `init-admin`에 카메라를 생략하고 `allow-once ADMIN_DEVICE_ID create`로 첫 카메라 등록을 승인한다. 등록 후 `grant ADMIN_DEVICE_ID --role admin --camera CAMERA_ID`로 시청 권한을 부여한다.
 
-Client에서 Authenticate를 선택하고 Monitor에서 HLS로 재생한다. 역할이나 허용 목록을 바꾸거나, 30분 세션이 끝나거나, 서버가 재시작되면 다시 인증한다. 1.3에서 UI에 역할을 반영하기 전까지 관리 버튼이 보일 수 있으며 서버가 권한을 확인한다.
+Client에서 Authenticate를 선택하고 Monitor에서 HLS로 재생한다. 역할이나 허용 목록을 바꾸거나, 30분 세션이 끝나거나, 서버가 재시작되면 다시 인증한다. 시청 단말의 화면에는 허용된 카메라와 재생 기능이 표시된다. 관리자 이력과 진단도 허용 카메라로 제한한다. 서버는 제어 요청과 영상 요청에 같은 권한을 적용한다.
 
 ### 민감한 관리 요청 승인
 

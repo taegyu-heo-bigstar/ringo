@@ -17,9 +17,9 @@
 <nav aria-label="Main navigation">
 <button data-page="monitor" aria-current="page">Monitor</button>
 <button data-page="shinigami">Shinigami (Camera)</button>
-<button data-page="death-note">Death Note (Playback History)</button>
+<button data-page="death-note" data-admin-only hidden>Death Note (Playback History)</button>
 <button data-page="settings">Settings</button>
-<button data-page="diagnostics">Diagnostics</button>
+<button data-page="diagnostics" data-admin-only hidden>Diagnostics</button>
 </nav>
 <main>
 <p id="notice" role="status" aria-live="polite"></p>
@@ -31,7 +31,7 @@
 <pre id="stats" hidden></pre>
 </section>
 <section id="shinigami" hidden>
-<div class="heading"><h2>Shinigami (Camera)</h2><button id="new-camera">Summon (Add Camera)</button><button id="refresh-cameras">Refresh</button></div>
+<div class="heading"><h2>Shinigami (Camera)</h2><button id="new-camera" data-admin-only hidden>Summon (Add Camera)</button><button id="refresh-cameras">Refresh</button></div>
 <div id="camera-list" class="camera-list"></div>
 <form id="camera-form" hidden>
 <h3 id="form-title">Summon (Add Camera)</h3>
@@ -71,9 +71,11 @@
 <pre id="history-detail" hidden></pre>
 </section>
 <section id="settings" hidden><h2>Settings</h2><div class="fields"><label>Default Shinigami (Camera) <select id="default-camera"></select></label><label>Preferred Protocol <select id="default-protocol"></select></label><label class="check"><input id="default-stats" type="checkbox"> Show statistics</label></div><button id="save-settings">Save</button><p class="muted">설정은 이 브라우저에만 저장됩니다. 네트워크 및 보안 설정은 Host에서 관리합니다.</p>
+<div data-admin-only hidden>
 <div class="heading"><h3>분석 서비스</h3><button id="find-misa" type="button">Misa 탐색</button></div>
 <p class="muted">전용 네트워크의 실행 인스턴스만 표시합니다. 영상 연결은 Misa에서 승인하세요.</p>
 <div id="misa-results" role="status"></div>
+</div>
 <section id="enrollment" aria-labelledby="device-key-title">
 <h3 id="device-key-title" tabindex="-1">Device Key</h3>
 <p id="enrollment-status" role="status">Checking policy…</p>

@@ -2,7 +2,7 @@ import {$,run} from "./dom.js";
 import {api} from "../api/http-client.js";
 import {enroll,authenticate,logout,forget,setRequired,requiresCrypto} from "../crypto/auth.js";
 import {loadDevice,PROFILE} from "../crypto/keys.js";
-export function bindEnrollment({player,showPage,cameras}) {
+export function bindEnrollment({showPage,refreshAccess,clearAccess}) {
     let policy=null, stream=null, timer=null, scanEpoch=0;
     const preview=$("enroll-preview");
     function stopScan() {
@@ -68,13 +68,25 @@ export function bindEnrollment({player,showPage,cameras}) {
     });
     $("device-auth").onclick=run(async()=>{
         if (policy?.mode!=="REQUIRED"||policy.profile!==PROFILE) throw new Error("Required profile unavailable");
-        await authenticate();status("Device authenticated; experimental media encryption required");
-        await cameras.refresh();await showPage("monitor");
+        clearAccess();
+        await authenticate();
+        await refreshAccess();
+        status("Device authenticated; experimental media encryption required");
+        await showPage("monitor");
     });
-    $("device-logout").onclick=run(async()=>{player.stop();await logout();status("Device session closed");});
+    $("device-logout").onclick=run(async()=>{
+        if (policy?.mode==="REQUIRED") clearAccess();
+        await logout();
+        status("Device session closed");
+    });
     $("device-forget").onclick=run(async()=>{
         if (!confirm("Forget local key? Revoke this device separately on Host.")) return;
-        player.stop();await forget();await refresh();
+        clearAccess();
+        await forget();
+        if (!await refresh()) {
+            await refreshAccess();
+            await showPage("monitor");
+        }
     });
     return {refresh,stopScan};
 }

@@ -3,6 +3,7 @@ import json
 from snr_server import discovery as d
 from snr_server.main import create_app
 from snr_server.settings import Settings
+from test_crypto import exchange
 
 ITEM = dict(role="ringo", id="ringo-01", name="현관", version="0.0.1", contract="1", status="running")
 QUERY = dict(protocol="watari.discovery/1", kind="query", target="ringo", nonce="a" * 32)
@@ -24,9 +25,20 @@ def test_private_announcement_contract(monkeypatch):
 def test_scan_requires_existing_owner(tmp_path, monkeypatch, uds_client):
     monkeypatch.delenv("WATARI_DISCOVERY", raising=False)
     settings = Settings(db_path=tmp_path / "db", log_dir=tmp_path / "logs",
-                        owner_login="owner", public_origin="https://example.invalid")
+                        owner_login="owner", public_origin="https://example.invalid",
+                        crypto_mode="REQUIRED", crypto_experimental=True, hls_protocol="HLS",
+                        hls_cdn_secret="ab"*32, key_store_path=tmp_path/"keys")
     path = "/api/v1/system/discovery"
-    with uds_client(create_app(settings=settings)) as c:
+    app = create_app(settings=settings)
+    with uds_client(app) as c:
         assert c.post(path, json={}).status_code == 403
-        response = c.post(path, json={}, headers={"x-snr-user": "owner"})
+        c.headers.update({"x-snr-user": "owner"})
+        assert c.post(path, json={}).status_code == 403
+        crypto = app.state.crypto
+        device = crypto.keys.issue(settings.public_origin)
+        exchange(c, device, "enroll")
+        crypto.keys.approve(device["device"])
+        crypto.access.initialize_admin(crypto.keys.get(device["device"]), [])
+        auth, _ = exchange(c, device, "auth")
+        response = c.post(path, json={}, headers={"x-snr-device-session": auth["session"]})
         assert response.json() == {"state": "disabled", "items": []}

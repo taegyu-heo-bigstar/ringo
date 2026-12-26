@@ -28,6 +28,7 @@ _SINGLE_HEADERS = {
     "x-snr-user", "x-snr-device-session", "x-snr-media-request", "x-snr-media-proof",
 }
 _DEVICE_ROUTES = {
+    ("GET", "/api/v1/access"),
     ("GET", "/api/v1/version"),
     ("GET", "/api/v1/system/protocols"),
     ("GET", "/api/v1/shinigami"),
@@ -127,6 +128,8 @@ def install_security(app, settings, faults, crypto):
         if (_ambiguous(headers, "origin") or _ambiguous(headers, "sec-fetch-site")
                 or not allowed_origin(request, settings)):
             return reject("SEC_ORIGIN_DENIED", "Origin denied")
+        if settings.crypto_mode == "OFF" and not settings.local_dev:
+            return reject("SEC_ACCESS_DENIED", "Device authentication required")
         if request.method in {"POST", "PATCH", "PUT"} and not request.headers.get(
                 "content-type", "").split(";")[0].strip().lower() == "application/json":
             return reject("CFG_INVALID_VALUE", "JSON required", 415)

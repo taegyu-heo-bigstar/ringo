@@ -20,7 +20,7 @@ down은 Named Volume을 보존한다. down -v는 DB 및 수집 로그 삭제를 
 루트 권한으로 실행하는 Docker와 [Unix 소켓을 지원하는 호스트 Serve](https://github.com/tailscale/tailscale/blob/main/ipn/ipnlocal/serve.go)가 필요하다. 설치된 버전에서 `unix:` 대상을 지원하지 않으면 원격 접근을 닫아 둔다. TCP 8080을 Serve 대상으로 지정하거나 Funnel과 공인 포트 포워딩을 활성화하지 않는다. Compose는 호스트의 `127.0.0.1:8080`을 매핑하지만 웹 서버는 로컬 개발 모드에서만 이 포트를 연다. TCP 요청의 로그인 헤더는 신뢰하지 않는다.
 
 1. `tailscale status`와 `tailscale serve status`를 확인한다. 모드 변경 전에 해당 Ringo 경로의 [기존 Serve 명령](https://tailscale.com/docs/reference/tailscale-cli/serve) 끝에 `off`를 붙여 그 경로만 중지한다. 다른 서비스의 설정은 보존한다. HTTPS 루트 경로는 Ringo 전용으로 확보하고 [Grants](https://tailscale.com/docs/features/access-control/grants)와 호스트 방화벽으로 승인된 단말만 허용한다.
-2. `.env`에 실제 소유자 로그인과 정확한 HTTPS 원점을 입력한다. 원격용 디렉터리는 저장소 밖에 두고 root가 소유하도록 한다. Compose는 `${SNR_SERVE_DIR:-./runtime/serve}`를 `/run/ringo-serve`에 마운트한다. 신뢰하지 않는 사용자가 이 디렉터리에 쓰거나 상위 경로를 바꿀 수 없도록 한다.
+2. `.env`에 실제 소유자 로그인과 정확한 HTTPS 원점을 입력한다. 원격 기동에는 실험용 REQUIRED 프로필과 새 내부 HLS 자격이 필요하다. 자격 생성과 기기 승인은 [암호화 안내](crypto.ko.md)를 따른다. 원격용 디렉터리는 저장소 밖에 두고 root가 소유하도록 한다. Compose는 `${SNR_SERVE_DIR:-./runtime/serve}`를 `/run/ringo-serve`에 마운트한다. 신뢰하지 않는 사용자가 이 디렉터리에 쓰거나 상위 경로를 바꿀 수 없도록 한다.
 
 ```dotenv
 SNR_LOCAL_DEV=0
@@ -28,6 +28,10 @@ SNR_ENABLE_TEST_SOURCE=0
 SNR_OWNER_LOGIN=your-login@example.com
 SNR_PUBLIC_ORIGIN=https://your-host.your-tailnet.ts.net
 SNR_SERVE_DIR=/run/ringo-serve
+SNR_CRYPTO_MODE=REQUIRED
+SNR_CRYPTO_EXPERIMENTAL=1
+SNR_HLS_PROTOCOL=HLS
+SNR_HLS_VARIANT=fmp4
 ```
 
 3. DB와 키 볼륨을 보존한 채 전체 스택을 재생성하고 두 소켓을 확인한다. `/run`은 임시 경로이므로 재부팅할 때 호스트 디렉터리를 다시 준비한다.

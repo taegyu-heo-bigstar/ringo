@@ -10,8 +10,9 @@ export function versionDrift(backend, gateway) {
     return backend.dirty === false && gateway.dirty === false ? false : null;
 }
 
-export function createDiagnostics() {
+export function createDiagnostics(accessEpoch) {
 async function refreshDiagnostics() {
+    const epoch=accessEpoch();
     // The journal remains queryable even if the SQLite status endpoint fails.
     const [status, journal, serverVersion, gatewayVersion] = await Promise.allSettled([
         api("/system/status"),api("/system/faults?limit=100"),api("/version"),
@@ -19,6 +20,7 @@ async function refreshDiagnostics() {
             if (!r.ok) throw new Error("gateway version unavailable");
             return r.json();
         })]);
+    if (epoch!==accessEpoch()) return;
     const overview = $("diagnostic-status");
     overview.textContent = status.status === "fulfilled"
         ? JSON.stringify({...status.value,faults:undefined,

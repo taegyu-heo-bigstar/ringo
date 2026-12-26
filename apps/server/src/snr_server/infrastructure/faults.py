@@ -105,9 +105,13 @@ class FaultManager:
                 self.active.pop(key)
                 self._emit(code, camera_id, "RESOLVED", "supervisor")
 
-    def snapshot(self, limit=100):
+    def snapshot(self, limit=100, grant=None):
+        def visible(event):
+            cid = event.get("camera_id")
+            return grant is None or cid is None or grant.can_view(cid)
+
         with self.lock:
-            return {"active": list(self.active.values()),
-                    "recent": list(reversed(self.recent))[:limit],
+            return {"active": [row for row in self.active.values() if visible(row)],
+                    "recent": [row for row in reversed(self.recent) if visible(row)][:limit],
                     "journal_available": self.persistence_ok,
                     "history_limit": 500}

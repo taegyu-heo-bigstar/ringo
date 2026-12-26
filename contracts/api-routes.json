@@ -2,6 +2,7 @@
   "version": "0.0.3",
   "paths": {
     "/api/v1/version": {"get": 200},
+    "/api/v1/access": {"get": 200},
     "/api/v1/health": {
       "get": 200
     },

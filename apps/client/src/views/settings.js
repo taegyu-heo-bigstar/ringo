@@ -5,21 +5,25 @@ function readPrefs() {
     try { return JSON.parse(localStorage.getItem(prefsKey) || "{}") || {}; }
     catch { return {}; }
 }
-export function createSettings() {
+export function createSettings(accessEpoch) {
     let prefs = readPrefs();
     const scan=$("find-misa"), results=$("misa-results");
     scan.onclick=run(async ()=>{
+        const epoch=accessEpoch();
         scan.disabled=true;
         results.textContent="Misa 탐색 중…";
         try {
             const {state,items}=await api("/system/discovery",{method:"POST"});
+            if (epoch!==accessEpoch()) return;
             results.textContent=({disabled:"호스트에서 탐색을 활성화하세요.",busy:"이미 탐색 중입니다.",
                 unavailable:"전용 네트워크를 확인하세요."})[state] || (items.length?"":"발견된 Misa가 없습니다.");
             for (const row of items) {
                 const status=row.conflict?"ID 중복":row.compatible?"규격 일치":"규격 불일치";
                 results.append(element("p",row.name+" ("+row.id+") · v"+row.version+" · "+status));
             }
-        } catch(e) { results.textContent="탐색 실패"; throw e; }
+        } catch(e) {
+            if (epoch===accessEpoch()) { results.textContent="탐색 실패"; throw e; }
+        }
         finally { scan.disabled=false; }
     });
     $("save-settings").onclick = run(async ()=>{

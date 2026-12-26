@@ -27,7 +27,7 @@ Camera → FFmpeg → MediaMTX → Browser Player
 
 Control: Browser → Tailscale Serve → Nginx → FastAPI → SQLite
 
-The management API does not relay video. See [SDS](../SDS.md) for the design.
+FastAPI checks access on each HLS response. See [SDS](../SDS.md) for the design.
 
 ## Local development
 
@@ -91,12 +91,13 @@ sudo install -d -o root -g root -m 0711 /run/ringo-serve
 sudo install -d -o ringo -g ringo -m 0700 /run/ringo-serve/private /run/ringo-api
 ```
 
-Run MediaMTX on loopback as above. Run Uvicorn as `ringo` from the prepared checkout with the virtual environment active. Substitute your login and exact HTTPS origin.
+Run MediaMTX on loopback with `MTX_HLSVARIANT=fmp4`. Use the same private internal credential for `MTX_HLSCDNSECRET` and `SNR_HLS_CDN_SECRET` in the respective service environments. Generate and supply it privately as described in the [encryption guide](crypto.en.md). Run Uvicorn as `ringo` from the prepared checkout with the virtual environment active. Substitute your login and exact HTTPS origin.
 
 ```bash
 export SNR_LOCAL_DEV=0 SNR_ENABLE_TEST_SOURCE=0
 export SNR_OWNER_LOGIN=your-login@example.com
 export SNR_PUBLIC_ORIGIN=https://your-host.your-tailnet.ts.net
+export SNR_CRYPTO_MODE=REQUIRED SNR_CRYPTO_EXPERIMENTAL=1 SNR_HLS_PROTOCOL=HLS
 python -m uvicorn snr_server.main:app --app-dir apps/server/src --uds /run/ringo-api/api.sock --workers 1 --no-proxy-headers
 ```
 

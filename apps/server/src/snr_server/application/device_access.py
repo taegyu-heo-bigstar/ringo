@@ -16,8 +16,21 @@ class DeviceGrant:
     cameras: frozenset[int]
 
     def require_camera(self, cid):
-        if cid not in self.cameras:
+        if not self.can_view(cid):
             fail(403, "Camera access denied")
+
+    def can_view(self, cid):
+        return cid in self.cameras
+
+
+def camera_scope(request):
+    """Return the authenticated grant, or the scope of isolated OFF mode."""
+    return getattr(request.state, "device_grant", None)
+
+
+def require_camera(grant, cid):
+    if grant is not None:
+        grant.require_camera(cid)
 
 
 class DeviceAccess:
@@ -32,6 +45,17 @@ class DeviceAccess:
             return DeviceGrant(rows[0]["revision"], rows[0]["role"],
                                frozenset(r["camera_id"] for r in rows if r["camera_id"] is not None))
         return None
+
+    def require_playable(self, session, cid):
+        # Read grant revision, camera assignment and active state in one SQLite snapshot.
+        allowed = self.store.one("""SELECT 1 FROM device_access AS a
+            JOIN device_camera AS dc ON dc.device_id=a.device_id
+            JOIN shinigami AS c ON c.id=dc.camera_id
+            WHERE a.device_id=? AND a.key_id=? AND a.revision=? AND a.revoked=0
+              AND c.id=? AND c.enabled=1""",
+            (session.device, session.key_id, session.grant.revision, cid))
+        if not allowed:
+            fail(403, "Camera disabled or unavailable")
 
     def _replace(self, db, key, role, cameras):
         if key["state"] != "ACTIVE":

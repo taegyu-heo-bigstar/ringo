@@ -68,7 +68,10 @@ def test_reject_invalid_input_and_origin(client):
     assert client.post("/api/v1/shinigami",json={"device_identifier":"testsrc2"},headers={"Origin":"https://foreign.invalid"}).status_code==403
 
 def test_production_identity(tmp_path, uds_client):
-    cfg=Settings(db_path=tmp_path/"test.db",log_dir=tmp_path,owner_login="owner@example.invalid",public_origin="https://host.example.invalid")
+    cfg=Settings(db_path=tmp_path/"test.db",log_dir=tmp_path,owner_login="owner@example.invalid",
+                 public_origin="https://host.example.invalid", crypto_mode="REQUIRED",
+                 crypto_experimental=True, hls_protocol="HLS", hls_cdn_secret="ab"*32,
+                 key_store_path=tmp_path/"keys")
     with uds_client(create_app(cfg,FakeCapture())) as c:
         assert c.get("/api/v1/health").status_code==403
         assert c.get("/api/v1/health",headers={"x-snr-user":"wrong@example.invalid"}).status_code==403

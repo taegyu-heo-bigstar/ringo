@@ -2,6 +2,7 @@
 import importlib.util
 from pathlib import Path
 from unittest.mock import MagicMock
+from dataclasses import replace
 
 import pytest
 
@@ -26,6 +27,9 @@ def entrypoint(monkeypatch):
 def test_matching_transports(entrypoint, monkeypatch, local):
     settings = Settings(local_dev=local, owner_login="fixture@example.invalid",
                         public_origin="https://fixture.example.invalid")
+    if not local:
+        settings = replace(settings, crypto_mode="REQUIRED", crypto_experimental=True,
+                           hls_protocol="HLS", hls_cdn_secret="ab"*32)
     monkeypatch.setattr(Settings, "from_env", lambda: settings)
     monkeypatch.delenv("SNR_WATARI", raising=False)
     tcp, private = MagicMock(), MagicMock()
@@ -54,8 +58,20 @@ def test_matching_transports(entrypoint, monkeypatch, local):
 def test_watari_rejects_incompatible_modes(entrypoint, monkeypatch, local, port):
     settings = Settings(local_dev=local, host_rtsp_port=port, owner_login="fixture@example.invalid",
                         public_origin="https://fixture.example.invalid")
+    if not local:
+        settings = replace(settings, crypto_mode="REQUIRED", crypto_experimental=True,
+                           hls_protocol="HLS", hls_cdn_secret="ab"*32)
     monkeypatch.setattr(Settings, "from_env", lambda: settings)
     monkeypatch.setenv("SNR_WATARI", "1")
     with pytest.raises(SystemExit, match="Watari"):
         entrypoint.main()
+    entrypoint.os.execv.assert_not_called()
+
+
+def test_remote_off_cannot_start_or_report_ready(entrypoint, monkeypatch):
+    settings = Settings(owner_login="fixture@example.invalid", public_origin="https://fixture.example.invalid")
+    monkeypatch.setattr(Settings, "from_env", lambda: settings)
+    with pytest.raises(ValueError, match="Remote mode requires device authentication"):
+        entrypoint.main()
+    assert not entrypoint.health()
     entrypoint.os.execv.assert_not_called()
