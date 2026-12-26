@@ -10,6 +10,7 @@ PC의 USB 카메라부터 허가된 모바일 브라우저까지의 흐름은 [�
 | 사용자가 보는 상태는 무엇인가 | [화면 정의](UID.md) · [오류와 복구](FAULTS.md) |
 | 컴포넌트와 데이터는 어떻게 이어지는가 | [SDS](SDS.md) · [클래스](CLASS.md) · [시퀀스](SEQUENCE.md) · [ERD](ERD.md) |
 | 어느 구간이 보호되는가 | [위협 모델](THREAT-MODEL.md) · [실험 암호화](CRYPTO.md) · [사설 RTSP](WATARI-INTEGRATION.md) |
+| 어떤 순서로 보안을 강화하는가 | [0.0.3 보안 평가서](ringo-security-review.ko.md) · [평가서 PDF](ringo-security-review.ko.pdf) · [권한 분리부터 영상 기밀성 경계 강화까지의 순차 작업서](ringo-security-work-plan.ko.md) |
 | 어떻게 설치·검증하는가 | [배포](DEPLOYMENT.md) · [설치](guides/installation.ko.md) · [운영](guides/operation.ko.md) · [시험 계획](TEST-PLAN.md) · [시험 기록](TEST-REPORT.md) |
 | 무엇이 남아 있는가 | [요구사항 추적](TRACEABILITY.md) · [알려진 문제](KNOWN-ISSUES.md) · [버전 관리](VERSIONING.md) |
 
