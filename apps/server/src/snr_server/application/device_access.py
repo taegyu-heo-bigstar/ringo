@@ -46,14 +46,18 @@ class DeviceAccess:
                                frozenset(r["camera_id"] for r in rows if r["camera_id"] is not None))
         return None
 
-    def require_playable(self, session, cid):
+    def is_revoked(self, device):
+        return self.store.one("SELECT 1 FROM device_access WHERE device_id=? AND revoked=1", (device,)) is not None
+
+    def require_playable(self, session, cid, db=None):
         # Read grant revision, camera assignment and active state in one SQLite snapshot.
-        allowed = self.store.one("""SELECT 1 FROM device_access AS a
+        query = """SELECT 1 FROM device_access AS a
             JOIN device_camera AS dc ON dc.device_id=a.device_id
             JOIN shinigami AS c ON c.id=dc.camera_id
             WHERE a.device_id=? AND a.key_id=? AND a.revision=? AND a.revoked=0
-              AND c.id=? AND c.enabled=1""",
-            (session.device, session.key_id, session.grant.revision, cid))
+              AND c.id=? AND c.enabled=1"""
+        params = (session.device, session.key_id, session.grant.revision, cid)
+        allowed = self.store.one(query, params) if db is None else db.execute(query, params).fetchone()
         if not allowed:
             fail(403, "Camera disabled or unavailable")
 
@@ -87,15 +91,24 @@ class DeviceAccess:
                    (secrets.token_hex(16), device))
         db.execute("DELETE FROM device_action WHERE device_id=?", (device,))
         db.execute("DELETE FROM device_camera WHERE device_id=?", (device,))
+        return db.execute("""UPDATE death_note SET status='UNKNOWN',
+            ended_at=COALESCE(last_seen_at,started_at), cause_of_death='Heart Attack',
+            termination_reason='DEVICE_REVOKED' WHERE device_id=? AND status='ACTIVE'""", (device,)).rowcount
 
     def revoke(self, key):
+        return self.revoke_device(key["device"], key["key_id"])
+
+    def revoke_device(self, device, key_id=None):
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             # Record the denial even for an older device without a role.
-            db.execute("""INSERT INTO device_access(device_id,key_id,role,revoked,revision)
-                VALUES (?,?,'viewer',1,?) ON CONFLICT(device_id) DO NOTHING""",
-                (key["device"], key["key_id"], secrets.token_hex(16)))
-            self._revoke(db, key["device"])
+            if key_id is not None:
+                db.execute("""INSERT INTO device_access(device_id,key_id,role,revoked,revision)
+                    VALUES (?,?,'viewer',1,?) ON CONFLICT(device_id) DO NOTHING""",
+                    (device, key_id, secrets.token_hex(16)))
+            elif not db.execute("SELECT 1 FROM device_access WHERE device_id=?", (device,)).fetchone():
+                raise ValueError("Unknown device")
+            return self._revoke(db, device)
 
     def recover_admin(self, lost, key, cameras):
         with self.store.connect() as db:

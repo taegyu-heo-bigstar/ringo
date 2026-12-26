@@ -55,6 +55,8 @@ class CryptoService:
     def challenge(self, purpose, device):
         with self.lock:
             self._purge()
+            if purpose == "auth" and self.access.is_revoked(device):
+                self.deny("SEC_DEVICE_AUTH_FAILED")
             row=self._get(device)
             state="PENDING" if purpose=="enroll" else "ACTIVE"
             if not row or row["state"]!=state or row.get("origin")!=self.origin:
@@ -75,6 +77,8 @@ class CryptoService:
             challenge=self.challenges.pop(cid,None)
             if not challenge or challenge["device"]!=device or challenge["purpose"]!=purpose:
                 self.deny("ENR_REQUEST_EXPIRED" if purpose=="enroll" else "SEC_DEVICE_AUTH_FAILED")
+            if purpose == "auth" and self.access.is_revoked(device):
+                self.deny("SEC_DEVICE_AUTH_FAILED")
             row=self._get(device)
             if not row or row["state"]!=("PENDING" if purpose=="enroll" else "ACTIVE") or row["key_id"]!=challenge["key_id"]:
                 self.deny("SEC_DEVICE_AUTH_FAILED")
@@ -110,14 +114,15 @@ class CryptoService:
             session=self.sessions.get(token or "")
             if not session:
                 self.deny("SEC_DEVICE_AUTH_FAILED","Device session required")
+            grant = self.access.grant_for(session.device, session.key_id)
+            if grant != session.grant:
+                self.sessions.pop(session.token, None)
+                self.deny("SEC_DEVICE_REVOKED" if grant is None else "SEC_DEVICE_AUTH_FAILED",
+                          "Device access changed. Authenticate again")
             row=self._get(session.device)
             if not row or row["state"]!="ACTIVE" or row["key_id"]!=session.key_id:
                 self.sessions.pop(session.token,None)
                 self.deny("SEC_DEVICE_REVOKED")
-            grant = self.access.grant_for(session.device, session.key_id)
-            if grant != session.grant:
-                self.sessions.pop(session.token, None)
-                self.deny("SEC_DEVICE_AUTH_FAILED", "Device access changed. Authenticate again")
             return session
 
     def close(self, token):
@@ -151,14 +156,20 @@ class CryptoService:
     def sweep(self,store):
         with self.lock:
             self._purge()
+            rows=store.all("SELECT DISTINCT device_id FROM death_note WHERE status='ACTIVE' AND device_id IS NOT NULL")
             try:
-                active={r["device"] for r in self.keys.list()
-                        if r["state"]=="ACTIVE" and self.access.grant_for(r["device"], r["key_id"])}
+                active = {}
+                for row in self.keys.list():
+                    if row["state"] == "ACTIVE":
+                        grant = self.access.grant_for(row["device"], row["key_id"])
+                        if grant:
+                            active[row["device"]] = (row["key_id"], grant)
             except (OSError,ValueError,KeyError):
                 self.faults.event("CRY_KEY_STORE_UNAVAILABLE")
                 return
-            self.sessions={k:v for k,v in self.sessions.items() if v.device in active}
-            rows=store.all("SELECT DISTINCT device_id FROM death_note WHERE status='ACTIVE' AND device_id IS NOT NULL")
+            self.sessions = {k: v for k, v in self.sessions.items() if active.get(v.device) == (v.key_id, v.grant)}
+            self.challenges = {k: v for k, v in self.challenges.items() if
+                               v["purpose"] == "enroll" or v["device"] in active}
             for row in rows:
                 if row["device_id"] not in active:
                     store.execute("""UPDATE death_note SET status='UNKNOWN',ended_at=COALESCE(last_seen_at,started_at),

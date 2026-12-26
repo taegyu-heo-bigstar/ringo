@@ -143,6 +143,7 @@ def install_security(app, settings, faults, crypto):
                 return await database_error(request, exc)
             request.state.crypto_device = session.device
             request.state.device_grant = session.grant
+            request.state.device_session = session
         response = await call_next(request)
         if response.status_code in (409, 422) and path.startswith("/api/v1/shinigami"):
             faults.event("CFG_CONFLICT" if response.status_code == 409 else "CFG_INVALID_VALUE")

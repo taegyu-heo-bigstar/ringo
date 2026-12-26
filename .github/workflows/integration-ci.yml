@@ -50,6 +50,27 @@ jobs:
         env:
           PYTHONPATH: apps/server/src
         run: python tests/integration/crypto_smoke.py
+      - name: Verify one-device revocation with two live synthetic publishers
+        env:
+          PYTHONPATH: apps/server/src
+          SNR_LOCAL_DEV: '1'
+          SNR_ENABLE_TEST_SOURCE: '0'
+          SNR_CRYPTO_MODE: REQUIRED
+          SNR_CRYPTO_EXPERIMENTAL: '1'
+          SNR_HLS_PROTOCOL: HLS
+          SNR_HLS_VARIANT: fmp4
+          SNR_HOST_RTSP_PORT: '18554'
+        run: |
+          docker compose down
+          export COMPOSE_PROJECT_NAME=ringo-revocation-ci
+          export COMPOSE_FILE=compose.yaml:compose.host-camera.yaml
+          trap 'docker compose down -v --remove-orphans' EXIT
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y ffmpeg
+          fi
+          docker compose up -d --build --wait --wait-timeout 120
+          python tests/integration/revocation_smoke.py
       - name: Verify private Serve ingress and Watari bridge isolation
         env:
           SNR_LOCAL_DEV: '0'

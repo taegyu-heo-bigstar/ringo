@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from ..domain.identity import request_identity
 from .device_access import camera_scope, require_camera
 
-def session_service(store, settings, faults, control_lock, protocols, cameras):
+def session_service(store, settings, faults, control_lock, protocols, cameras, access):
     camera = cameras.camera
     def find_session(sid, request):
         row = store.one("SELECT * FROM death_note WHERE session_id=?", (sid,))
@@ -43,11 +43,18 @@ def session_service(store, settings, faults, control_lock, protocols, cameras):
             user, ip = request_identity(request, settings)
             sid = str(uuid.uuid4())
             now = utcnow()
-            store.execute("""INSERT INTO death_note
-                (shinigami_id,session_id,ip_address,user_identity,protocol,started_at,last_seen_at,device_id,encryption_profile,status)
-                VALUES(?,?,?,?,?,?,?,?,?,'ACTIVE')""",
-                (row["id"],sid,ip,user,body.protocol,now,now,getattr(request.state,"crypto_device",None),
-                 "SNR-HLS-GCM-1" if settings.crypto_mode=="REQUIRED" else None))
+            actor = getattr(request.state, "device_session", None)
+            with store.connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                if actor is not None:
+                    # Serialize creation against host-side revocation. An admitted
+                    # request must never create an active row after that device is closed.
+                    access.require_playable(actor, row["id"], db)
+                db.execute("""INSERT INTO death_note
+                    (shinigami_id,session_id,ip_address,user_identity,protocol,started_at,last_seen_at,device_id,encryption_profile,status)
+                    VALUES(?,?,?,?,?,?,?,?,?,'ACTIVE')""",
+                    (row["id"],sid,ip,user,body.protocol,now,now,getattr(request.state,"crypto_device",None),
+                     "SNR-HLS-GCM-1" if settings.crypto_mode=="REQUIRED" else None))
             return {"session_id": sid, "heartbeat_seconds": settings.heartbeat_seconds}
 
     def heartbeat(sid: str, request: Request):

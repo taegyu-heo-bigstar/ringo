@@ -7,6 +7,7 @@ from ...application.device_access import ACTIONS, APPROVAL_SECONDS, DeviceAccess
 from ..persistence.database import Store
 from ...settings import Settings
 from .key_store import KeyStore
+from .primitives import HEX_ID
 
 
 def camera_id(value):
@@ -70,12 +71,17 @@ def _manage(args, settings, keys):
         print("Key approved. Assign a role and camera access locally")
         return
     store = Store(settings.db_path)
+    if args.command == "revoke":
+        return _revoke_device(args.device, store, keys)
     store.initialize()
     access = DeviceAccess(store)
     if args.command == "list":
         items = keys.list()
         for item in items:
             grant = access.grant_for(item["device"], item["key_id"]) if item["state"] == "ACTIVE" else None
+            row = store.one("SELECT revoked FROM device_access WHERE device_id=?", (item["device"],))
+            item["app_access"] = ("revoked" if (row and row["revoked"]) or item["state"] == "REVOKED"
+                                  else "assigned" if grant else "unassigned")
             if grant:
                 item.update(role=grant.role, cameras=sorted(grant.cameras))
         print(json.dumps(items, indent=2))
@@ -92,20 +98,62 @@ def _manage(args, settings, keys):
         try:
             if keys.get(args.lost):
                 keys.revoke(args.lost)
-        except (OSError, ValueError):
-            print("Administrator replaced. The old device is denied. Retry its local key revocation",
-                  file=sys.stderr)
+        except (OSError, ValueError, KeyError, TypeError):
+            print("Administrator replaced. Retry local key revocation and verify Tailnet removal.", file=sys.stderr)
             raise SystemExit(1) from None
+        print("Verify Tailnet removal for the lost administrator separately.")
     elif args.command == "grant":
         access.grant(key, args.role, args.camera)
-    elif args.command == "revoke":
-        access.revoke(key)
-        keys.revoke(args.device)
     elif args.command == "allow-once":
         access.allow_once(key, args.action, args.camera)
         print(f"Approved one request for {APPROVAL_SECONDS} seconds")
         return
     print(args.command, "completed")
+
+
+def _revoke_device(device, store, keys):
+    if not HEX_ID.fullmatch(device):
+        raise ValueError("Invalid device ID")
+    key = None
+    key_read_failed = False
+    try:
+        key = keys.get(device)
+        if key is not None and not HEX_ID.fullmatch(key["key_id"]):
+            key = None
+            key_read_failed = True
+    except (OSError, ValueError, KeyError, TypeError):
+        key = None
+        key_read_failed = True
+
+    try:
+        store.initialize()
+        closed = DeviceAccess(store).revoke_device(device, key["key_id"] if key else None)
+    except (OSError, sqlite3.Error):
+        closed = None
+    except ValueError:
+        if not key_read_failed:
+            raise
+        closed = None
+
+    if closed is None:
+        print("App permissions and playback session closure pending. Restore database access and retry revoke.")
+    else:
+        print(f"App access revoked. Ended {closed} active playback session(s).")
+    key_pending = key_read_failed
+    if key:
+        try:
+            keys.revoke(device)
+        except (OSError, ValueError, KeyError, TypeError):
+            key_pending = True
+    if key_pending:
+        print("Device key revocation pending. Restore key store access and retry revoke.")
+    elif key is not None:
+        print("Device key revoked.")
+    else:
+        print("No key file found for this device.")
+    print("Tailnet removal requires separate operator verification. Keep remote access closed if removal is incomplete.")
+    if closed is None or key_pending:
+        raise SystemExit(1)
 
 if __name__=="__main__":
     main()

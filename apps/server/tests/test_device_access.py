@@ -35,12 +35,14 @@ def test_local_recovery_and_access_matrix(tmp_path, monkeypatch, uds_client):
     }
     cli = [sys.executable, "-m", "snr_server.infrastructure.crypto.local_admin"]
 
-    def local(*args, expected=0):
+    def local(*args, expected=0, overrides=None):
         master, slave = os.openpty()
         try:
-            result = subprocess.run([*cli, *map(str, args)], env=env, stdin=slave,
+            result = subprocess.run([*cli, *map(str, args)], env={**env, **(overrides or {})}, stdin=slave,
                                     stdout=slave, stderr=slave, timeout=10)
             assert result.returncode == expected, args[0]
+            os.set_blocking(master, False)
+            return os.read(master, 4096).decode() if expected == 1 or args[0] == "revoke" else ""
         finally:
             os.close(slave)
             os.close(master)
@@ -157,6 +159,44 @@ def test_local_recovery_and_access_matrix(tmp_path, monkeypatch, uds_client):
         assert client.post(challenge, json={"device": aid}).status_code == 403
         assert [c["id"] for c in client.get(cameras, headers=login(replacement)).json()] == [2]
         assert client.get(cameras, headers=sibling).status_code == 200
+        key_path = settings.key_store_path / (rid + ".json")
+        key_path.chmod(0o644)
+        try:
+            partial = local("revoke", rid, expected=1)
+            assert "Ended 1 active playback session" in partial
+            assert "Device key revocation pending" in partial
+            assert "Tailnet removal requires separate operator verification" in partial
+            assert client.post(challenge, json={"device": rid}).status_code == 403
+        finally:
+            key_path.chmod(0o600)
+        assert "Ended 0 active playback session" in local("revoke", rid)
         local("revoke", rid)
         assert client.post(heartbeat, headers=viewer, json={}).status_code == 403
         assert client.get(cameras, headers=sibling).status_code == 200
+        lost_row = app.state.store.one("SELECT status,termination_reason FROM death_note WHERE device_id=?", (rid,))
+        assert lost_row == {"status": "UNKNOWN", "termination_reason": "DEVICE_REVOKED"}
+        assert app.state.store.one("SELECT status FROM death_note WHERE device_id=?", (oid,)) == {"status":"ACTIVE"}
+
+        bad_db = tmp_path / "unavailable"
+        bad_db.mkdir()
+        partial = local("revoke", oid, expected=1, overrides={"SNR_DB_PATH": str(bad_db)})
+        assert "App permissions and playback session closure pending" in partial
+        assert "Device key revoked" in partial
+        assert client.get(cameras, headers=sibling).status_code == 403
+        assert "Ended 1 active playback session" in local("revoke", oid)
+        new_admin = login(replacement)
+        assert client.get(cameras, headers=new_admin).status_code == 200
+
+        original_one = app.state.store.one
+
+        def revoke_during_camera_lookup(sql, params=()):
+            row = original_one(sql, params)
+            if sql == "SELECT * FROM shinigami WHERE id=?" and params == (2,):
+                local("revoke", nid)
+            return row
+
+        monkeypatch.setattr(app.state.store, "one", revoke_during_camera_lookup)
+        assert client.post(sessions, headers=new_admin, json={
+            "shinigami_id": 2, "protocol": "HLS",
+        }).status_code == 403
+        assert app.state.store.all("SELECT id FROM death_note WHERE device_id=?", (nid,)) == []

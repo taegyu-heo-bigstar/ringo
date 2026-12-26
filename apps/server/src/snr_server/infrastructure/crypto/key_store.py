@@ -127,7 +127,8 @@ class KeyStore:
             row=self._read(device)
             if not row:
                 raise ValueError("Unknown device")
-            self._write(device,{"device":device,"key_id":row["key_id"],"state":"REVOKED"})
+            if row["state"] != "REVOKED":
+                self._write(device,{"device":device,"key_id":row["key_id"],"state":"REVOKED"})
 
     def list(self):
         with self.locked():

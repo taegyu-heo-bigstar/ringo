@@ -33,7 +33,7 @@ def create_app(settings=None, capture=None):
     supervisor = Supervisor(store, capture, faults, control_lock, settings.db_path.parent)
     protocols = [settings.hls_protocol] + (["WebRTC"] if settings.webrtc else [])
     cameras = camera_service(store,capture,settings,supervisor,control_lock)
-    sessions = session_service(store,settings,faults,control_lock,protocols,cameras)
+    sessions = session_service(store,settings,faults,control_lock,protocols,cameras,crypto.access)
 
     async def expiration_loop():
         while True:
