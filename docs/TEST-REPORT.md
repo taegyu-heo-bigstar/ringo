@@ -1,5 +1,9 @@
 # Ringo test report
 
+## 0.0.3 품질 보완 · 이력 조회 범위
+
+이력 조회의 `offset`에 SQLite 정수 최댓값보다 큰 값을 전달하면 500을 반환하는 문제를 재현했다. [서버 회귀 시험](../apps/server/tests/test_backend.py) 10건과 실제 루프백 Uvicorn API에서 정상값 및 최댓값은 200, 음수 및 최댓값+1은 422를 확인했다.
+
 ## 0.0.3 품질 보완 · 공개 정적 파일 권한
 
 `umask 077`에서 추출한 동일 코드의 빌드 결과로 HTML과 JS 파일이 0600임을 재현했다. 수정 후 같은 조건에서 공개 파일은 0644, 디렉터리는 0755였으며 Docker Nginx에서 첫 화면과 앱 모듈·HLS 라이브러리가 모두 200을 반환했다. [클라이언트 CI](../.github/workflows/client-ci.yml)에 제한된 권한의 입력 파일과 산출물 권한 확인을 추가했다. Node.js 6건과 Docker OFF 합성 영상 시험이 통과했다.

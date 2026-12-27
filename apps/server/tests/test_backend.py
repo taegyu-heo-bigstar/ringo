@@ -82,3 +82,9 @@ def test_ffmpeg_args(client):
     args=build_command("ffmpeg",row,{"kind":"lavfi","path":"testsrc2"})
     assert args[-1]=="rtsp://127.0.0.1:8554/live/camera-1"
     assert "libx264" in args and "testsrc2=size=1280x720:rate=30" in args
+
+
+@pytest.mark.parametrize("offset, status", [(0, 200), (-1, 422), (2**63-1, 200), (2**63, 422)])
+def test_history_offset_must_fit_sqlite_integer(client, offset, status):
+    response = client.get("/api/v1/death-note", params={"offset": offset})
+    assert response.status_code == status

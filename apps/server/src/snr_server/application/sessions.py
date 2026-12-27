@@ -82,7 +82,7 @@ def session_service(store, settings, faults, control_lock, protocols, cameras, a
                 ip_address: str | None = None,
                 protocol: Protocol | None = None, status: Status | None = None,
                 started_from: datetime | None = None, started_to: datetime | None = None,
-                limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+                limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0, le=2**63-1)):
         expire()
         scope = camera_scope(request)
         conditions, params = [], []
