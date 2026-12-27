@@ -1,5 +1,9 @@
 # Ringo test report
 
+## 0.0.3 품질 보완 · 공개 정적 파일 권한
+
+`umask 077`에서 추출한 동일 코드의 빌드 결과로 HTML과 JS 파일이 0600임을 재현했다. 수정 후 같은 조건에서 공개 파일은 0644, 디렉터리는 0755였으며 Docker Nginx에서 첫 화면과 앱 모듈·HLS 라이브러리가 모두 200을 반환했다. [클라이언트 CI](../.github/workflows/client-ci.yml)에 제한된 권한의 입력 파일과 산출물 권한 확인을 추가했다. Node.js 6건과 Docker OFF 합성 영상 시험이 통과했다.
+
 ## 0.0.3 품질 보완 · 상위 HLS 전송 오류
 
 합성 루프백 HTTP에서 선언 길이보다 짧거나 빈 본문이 200으로 전달되는 문제를 재현했다. 연결 중단 두 형태, 길이 불일치, 빈 본문은 수정 후 모두 503을 반환하고 정상 응답으로 복구한 뒤 재요청은 200을 반환했다. 정상 Content-Length·chunked·HEAD를 포함한 [회귀 7건](../apps/server/tests/test_hls_transport.py), 서버 전체 64건, Docker Nginx·MediaMTX를 거친 [OFF 합성 영상 시험](../tests/integration/smoke.py)이 통과했다. 서버 내부 재시도는 추가하지 않았다.

@@ -71,6 +71,10 @@ def main():
         raise SystemExit("Expected one gateway version placeholder")
     index.write_text(template.replace("{{PRODUCT_VERSION}}", info["version"]), encoding="utf-8")
     (FRONT / "version.json").write_text(json.dumps(info)+"\n")
+    # These files are public web assets, served by an unprivileged Nginx worker.
+    FRONT.chmod(0o755)
+    for asset in FRONT.rglob("*"):
+        asset.chmod(0o755 if asset.is_dir() else 0o644)
     if args.prepare_runtime:
         (ROOT / "runtime" / "logs").mkdir(parents=True, exist_ok=True)
     print("Local frontend assets prepared.")

@@ -21,7 +21,13 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm install --prefix apps/client --omit=dev --no-audit --no-fund
-      - run: python apps/client/scripts/build.py
+      - name: Build public assets from a private checkout
+        run: |
+          umask 077
+          chmod -R go-rwx apps/client/public apps/client/src
+          python apps/client/scripts/build.py
+          test -z "$(find apps/client/dist -type d ! -perm 0755 -print -quit)"
+          test -z "$(find apps/client/dist -type f ! -perm 0644 -print -quit)"
       - run: find apps/client/src apps/client/dist/js -name '*.js' -print0 | xargs -0 -n1 node --check
       - run: npm test --prefix apps/client
       - run: docker build --build-arg VCS_REVISION="$GITHUB_SHA" --build-arg VCS_DIRTY=false -f apps/client/Dockerfile -t snr-client:ci .
