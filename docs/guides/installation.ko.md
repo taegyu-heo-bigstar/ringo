@@ -2,7 +2,7 @@
 
 [English](installation.en.md) | **한국어** | [README](../../readme.ko.md)
 
-버전 0.0.2 / 개발 프리뷰. Host에만 Docker를 설치한다. 원격 모니터링 PC 및 모바일은 Tailscale과 브라우저를 사용한다. 실제 실행 검증 전까지 운영 배포용으로 간주하지 않는다.
+버전 0.0.3 / 개발 프리뷰. Host에만 Docker를 설치한다. 원격 모니터링 PC 및 모바일은 Tailscale과 브라우저를 사용한다. 실제 실행 검증 전까지 운영 배포용으로 간주하지 않는다.
 
 ## 1. 환경 준비
 

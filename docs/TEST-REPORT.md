@@ -1,5 +1,9 @@
 # Ringo test report
 
+## 0.0.3 품질 보완 · 설치 문서 및 Mermaid
+
+[Windows 웹캠 안내](WINDOWS-WEBCAM.ko.md)의 인라인 Mermaid로 링크 검사가 실패하는 현상을 재현했다. 원문을 별도 소스로 옮기고 PNG 링크를 연결한 뒤 링크 검사와 14개 PNG 렌더링이 통과했다. Cloud Chromium에서 로컬 파일 탐색이 제한되어 렌더러의 정적 파일만 루프백 HTTP로 제공했다. 이번 커밋에는 Windows 웹캠 PNG만 추가했다. 한·영 설치 문서의 버전도 `VERSION`의 0.0.3에 맞췄다.
+
 ## 0.0.3 품질 보완 · 이력 조회 범위
 
 이력 조회의 `offset`에 SQLite 정수 최댓값보다 큰 값을 전달하면 500을 반환하는 문제를 재현했다. [서버 회귀 시험](../apps/server/tests/test_backend.py) 10건과 실제 루프백 Uvicorn API에서 정상값 및 최댓값은 200, 음수 및 최댓값+1은 422를 확인했다.

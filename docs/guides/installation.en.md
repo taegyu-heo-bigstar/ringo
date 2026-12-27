@@ -2,7 +2,7 @@
 
 **English** | [한국어](installation.ko.md) | [README](../../readme.en.md)
 
-Version 0.0.2, development preview. Install Docker only on the Host; remote PC/mobile clients use Tailscale and a browser. This is not a validated production deployment.
+Version 0.0.3, development preview. Install Docker only on the Host; remote PC/mobile clients use Tailscale and a browser. This is not a validated production deployment.
 
 ## 1. Prerequisites
 

@@ -1,0 +1,12 @@
+flowchart LR
+    subgraph Windows
+        U[웹캠] --> D[DirectShow와 FFmpeg]
+        S[로그인 시 시작되는 송출기] --> D
+    end
+    subgraph Docker
+        M[MediaMTX] -->|LL-HLS| N[Nginx]
+        M -->|송출 인증| A[FastAPI와 SQLite]
+        A -->|경로와 트랙 상태 조회| M
+    end
+    D -->|H.264 · RTSP/TCP · 127.0.0.1:18554| M
+    N -->|Tailscale Serve · HTTPS| P[허가된 모바일 브라우저]

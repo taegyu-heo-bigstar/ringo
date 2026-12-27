@@ -8,20 +8,9 @@ USB/IP를 사용하면 장치를 WSL로 넘길 수 있다. 그 방식에서는 W
 
 ## 현재 구조
 
-```mermaid
-flowchart LR
-    subgraph Windows
-        U[웹캠] --> D[DirectShow와 FFmpeg]
-        S[로그인 시 시작되는 송출기] --> D
-    end
-    subgraph Docker
-        M[MediaMTX] -->|LL-HLS| N[Nginx]
-        M -->|송출 인증| A[FastAPI와 SQLite]
-        A -->|경로와 트랙 상태 조회| M
-    end
-    D -->|H.264 · RTSP/TCP · 127.0.0.1:18554| M
-    N -->|Tailscale Serve · HTTPS| P[허가된 모바일 브라우저]
-```
+![Windows 웹캠에서 Docker와 모바일 브라우저까지의 영상 경로](diagrams/images/DEPLOYMENT/windows-webcam.png)
+
+[Mermaid 원본](diagrams/sources/DEPLOYMENT/windows-webcam.mmd)
 
 - Windows 송출기는 등록한 DirectShow 장치 ID만 열고 영상만 보낸다. FFmpeg는 USB가 분리되면 종료하거나 프레임을 멈춘다. 송출기는 10초 동안 프레임이 증가하지 않는 프로세스를 종료하고, 종료 후 3초 간격으로 장치와 RTSP 포트를 다시 확인한다. 장치를 같은 ID로 인식하면 자동으로 송출을 재개한다. 다른 USB 포트에서 Windows가 새 ID를 부여하면 장치를 다시 선택해야 한다.
 - Docker의 `compose.host-camera.yaml`은 게이트웨이의 RTSP 포트를 호스트 루프백에만 게시한다. MediaMTX는 Ringo에 송출 인증을 위임한다. 카메라별 비밀번호는 SQLite에 해시로 저장하고, 카메라가 비활성 상태이거나 다른 경로로 송출하면 연결을 거절한다. `live/camera-<id>`에 H.264 트랙이 준비되면 `ONLINE`이 된다.
