@@ -52,6 +52,18 @@ class LocalRedirect(urllib.request.HTTPRedirectHandler):
         validate_name(parsed.path[len(self.prefix):])
         return super().redirect_request(req,fp,code,msg,headers,newurl)
 
+def read_media_body(response):
+    length = response.getheader("Content-Length")
+    data = response.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise UnsupportedMedia("Media unit too large")
+    if length is not None and (not length.isdecimal() or int(length) != len(data)):
+        raise OSError("Incomplete upstream media response")
+    if not data and response.status in (200, 206):
+        raise OSError("Empty upstream media response")
+    return data
+
+
 def fetch_resource(cid,name,cdn_secret):
     # Only the configured loopback MediaMTX sees this credential. No client query
     # or authentication header is forwarded. CDN mode avoids viewer-session URLs.
@@ -69,9 +81,7 @@ def fetch_resource(cid,name,cdn_secret):
         with opener.open(request,timeout=10) as response:
             if response.status!=200:
                 raise OSError("Upstream media unavailable")
-            data=response.read(MAX_BYTES+1)
-            if len(data)>MAX_BYTES:
-                raise UnsupportedMedia("Media unit too large")
+            data = read_media_body(response)
         if name.endswith(".m3u8"):
             validate_playlist(data)
         return data
@@ -108,9 +118,7 @@ def fetch_local_hls(cid, name, query, headers, method):
                 location = "/streams/hls" + target.path + ("?" + target.query if target.query else "")
                 fields.append(("location", location))
                 return response.status, fields, b""
-            data = response.read(MAX_BYTES + 1)
-            if len(data) > MAX_BYTES:
-                raise UnsupportedMedia("Media unit too large")
+            data = b"" if method == "HEAD" or response.status in (204, 304) else read_media_body(response)
             if method == "HEAD" and (length := response.getheader("Content-Length")) and length.isdecimal():
                 fields.append(("content-length", length))
             return response.status, fields, data

@@ -98,7 +98,7 @@ def crypto_router(crypto,cameras):
             data=fetch_resource(cid,name,crypto.settings.hls_cdn_secret)
         except UnsupportedMedia:
             crypto.deny("CRY_MEDIA_UNSUPPORTED","Unsupported upstream media profile",503)
-        except (OSError,ValueError):
+        except (OSError, ValueError, HTTPException):
             crypto.faults.event("STR_NOT_READY",camera_id=cid)
             fail(503,"Media unavailable")
         envelope=crypto.seal(session,counter,data,aad)

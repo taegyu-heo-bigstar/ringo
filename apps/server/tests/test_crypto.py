@@ -222,6 +222,10 @@ def test_fetch_resource_uses_internal_cdn_auth(monkeypatch):
     import io
     class Response(io.BytesIO):
         status=200
+
+        def getheader(self, name):
+            return None
+
     class Opener:
         def open(self, request, timeout):
             assert request.full_url=="http://127.0.0.1:8888/live/camera-1/index.m3u8"

@@ -1,5 +1,9 @@
 # Ringo test report
 
+## 0.0.3 품질 보완 · 상위 HLS 전송 오류
+
+합성 루프백 HTTP에서 선언 길이보다 짧거나 빈 본문이 200으로 전달되는 문제를 재현했다. 연결 중단 두 형태, 길이 불일치, 빈 본문은 수정 후 모두 503을 반환하고 정상 응답으로 복구한 뒤 재요청은 200을 반환했다. 정상 Content-Length·chunked·HEAD를 포함한 [회귀 7건](../apps/server/tests/test_hls_transport.py), 서버 전체 64건, Docker Nginx·MediaMTX를 거친 [OFF 합성 영상 시험](../tests/integration/smoke.py)이 통과했다. 서버 내부 재시도는 추가하지 않았다.
+
 ## 0.0.3 보안 강화 1.4
 
 2026-12-26 16:34–16:44 UTC · 로컬 `dev` · 구현 `f2bed23156e2dbd66c799c0bcb866f85ec14f67b` · Debian 13 x86-64. 기준 `0bee03d`와 Library 백업의 SHA-256을 대조했다. 별도 임시 프로젝트, 합성 영상, 루프백만 사용했다. [1단계 실제 인수 체크리스트](SECURITY-STAGE-1-ACCEPTANCE.ko.md)에 필요한 장비, 명령과 판정 기준을 기록했다.
