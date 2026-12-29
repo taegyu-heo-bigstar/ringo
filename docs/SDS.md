@@ -250,7 +250,7 @@ PWA: manifest.json, 192×192 및 512×512 아이콘, HTTPS, standalone. 초기 S
 | MediaMTX Control API | TCP 9997 | Loopback |
 | SQLite | 없음 | 로컬 파일 |
 
-원격 신원은 [Serve 전용 소켓](guides/operation.ko.md)에서 수신하며 API 전용 볼륨은 Nginx와 백엔드만 공유한다. 기본 MediaMTX 리스너는 공유 네임스페이스의 루프백에 한정한다. [Watari](WATARI-INTEGRATION.md) 전용망은 허용한 RTSP 읽기와 선택적 탐색에만 사용한다. 소켓에 접근 가능한 계정과 Docker 관리자는 신뢰 경계 안에 있다.
+원격 신원은 [Serve 전용 소켓](guides/operation.ko.md)에서 수신하며 API 전용 볼륨은 Nginx와 백엔드만 공유한다. 기본 MediaMTX 리스너는 공유 네임스페이스의 루프백에 한정한다. [Misa 분석 전용망](DISCOVERY.ko.md)은 허용한 RTSP 읽기와 선택적 탐색에만 사용한다. 소켓에 접근 가능한 계정과 Docker 관리자는 신뢰 경계 안에 있다.
 
 | Nginx 경로 | 대상 |
 |---|---|

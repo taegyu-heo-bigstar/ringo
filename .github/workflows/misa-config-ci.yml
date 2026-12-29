@@ -1,0 +1,38 @@
+name: Misa private RTSP and discovery config
+on:
+  push:
+    branches: [dev, main]
+    paths: &config_paths
+      - 'compose.yaml'
+      - 'compose.watari.yaml'
+      - 'compose.discovery.yaml'
+      - 'infrastructure/mediamtx/mediamtx.yml'
+      - 'scripts/make-watari-mediamtx-config.py'
+      - 'scripts/discovery-compose.sh'
+      - 'tests/test_watari_config.py'
+      - '.github/workflows/misa-config-ci.yml'
+  pull_request:
+    branches: [dev, main]
+    paths: *config_paths
+
+permissions:
+  contents: read
+
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test the read-only RTSP configuration
+        run: python -m unittest discover -s tests -p test_watari_config.py -v
+      - name: Validate direct RTSP and discovery Compose profiles
+        run: |
+          export RINGO_RTSP_USER=ci_reader
+          export RINGO_RTSP_PASSWORD="$(openssl rand -hex 32)"
+          export RINGO_MANAGED_MTX_CONFIG="$RUNNER_TEMP/mediamtx.yml"
+          python scripts/make-watari-mediamtx-config.py "$RINGO_MANAGED_MTX_CONFIG"
+          docker compose -f compose.yaml -f compose.watari.yaml config --quiet
+          scripts/discovery-compose.sh config --quiet

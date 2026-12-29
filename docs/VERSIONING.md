@@ -16,6 +16,6 @@ Use the same Compose project/options for build and run. With Watari add `-f comp
 
 Image component labels are `ringo-gateway` and `ringo-backend`. Gateway registration alone never verifies backend or MediaMTX. An operator may link the exact backend Docker ID for read-only Watari version observation; it must share the same Compose project and gateway namespace. MediaMTX remains its own third-party image. No group control is added.
 
-Contracts: `ringo.http:1` is the existing /api/v1 family and authentication; `ringo.rtsp:1` is the opt-in authenticated RTSP live/camera-1 contract in WATARI-INTEGRATION.md. A declaration is not an end-to-end compatibility test. JSON schema and fixture are in contracts/. No new public port.
+Contracts: `ringo.http:1` covers the existing /api/v1 family and authentication. `ringo.rtsp:1` covers the opt-in authenticated `live/camera-1` path in the [private RTSP guide](DISCOVERY.ko.md). Validate compatibility end to end. The JSON schema and fixture are in contracts/. RTSP stays on the private network.
 
 The client build renders the header and gateway metadata from the same root VERSION. Diagnostics reports drift when product versions or known revisions differ. A matching revision is conclusive only for two clean builds. Missing provenance or local edits otherwise leave the result unknown.

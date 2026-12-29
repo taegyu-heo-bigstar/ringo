@@ -1,47 +1,13 @@
-# Watari integration (opt-in preview)
+# Watari integration (development paused)
 
-The [Watari override](../compose.watari.yaml) is optional. Use it only on a trusted Linux host after approving analysis access. The private bridge carries plaintext RTSP. The dedicated reader can read only `live/camera-1`. [UDP discovery](DISCOVERY.ko.md) is a separate opt-in.
+Watari development is paused while Ringo and Misa mature. Use the [private RTSP and discovery guide](DISCOVERY.ko.md) to connect Ringo directly to Misa. The existing Compose and script names still use Watari for compatibility.
 
-## Prepare the remote profile
+## Existing managed installations
 
-Follow the [operation guide](guides/operation.en.md) to stop the matching Ringo Serve route and prepare the private socket directory, owner and HTTPS origin. Keep Serve closed until the whole stack has been verified. The gateway and backend reject local development on Watari. Leave `SNR_LOCAL_DEV=0` and `SNR_ENABLE_TEST_SOURCE=0`. Never combine this profile with `compose.host-camera.yaml` or give analysis containers access to either socket directory.
+The managed profile registers the Ringo gateway by its exact Docker ID. The gateway owns the shared network namespace. Stopping the gateway alone can leave the backend, MediaMTX and capture running. Use the original project name and Compose overrides to stop or restart the whole stack, and verify camera release separately. The managed override disables automatic restarts. Separate instances require distinct project names, aliases, host ports, socket directories and camera devices.
 
-Nginx accepts remote browser requests only through the Serve socket. Compose still maps host loopback 8080, but remote mode has no HTTP listener there or on the analysis interface. FastAPI uses its own socket. MediaMTX HLS, its control API and the publisher callback stay on loopback inside the shared namespace.
+Before recreating a registered container, check its previous Docker ID and its connection and isolation state in Watari. Keep analysis on the same trusted Linux host and its private Docker bridge. The previous setup is documented in the [original integration guide](https://github.com/taegyu-heo-bigstar/ringo/blob/a0f07c9f347737fa2d84bf680b6e4ef3c9fd388c/docs/WATARI-INTEGRATION.md) and [archived workflow](../.github/workflow-archive/watari-config-ci.yml). The [Misa configuration workflow](../.github/workflows/misa-config-ci.yml) covers the RTSP and discovery profiles used by direct integration.
 
-## Start the private reader
+## When to revisit
 
-Use an internal, local Docker bridge shared only with approved readers. If `watari-media` does not exist, create it once.
-
-```sh
-docker network create --internal --driver bridge --label watari.security_isolatable=true watari-media
-```
-
-Check any new or existing network. Proceed only if the result is `bridge true local`. Check the attached containers separately. Leave the shared network intact on shutdown.
-
-```sh
-docker network inspect --format '{{.Driver}} {{.Internal}} {{.Scope}}' watari-media
-```
-
-Set `RINGO_RTSP_USER` and a separate `RINGO_RTSP_PASSWORD` of at least 32 characters in a private shell. Supply them only to the generator and the approved Misa reader. Keep the generated file in a private directory outside the checkout. It contains a password hash and the generator refuses to overwrite it.
-
-```sh
-export RINGO_MANAGED_MTX_CONFIG=/absolute/private/path/mediamtx-watari.yml
-python scripts/make-watari-mediamtx-config.py "$RINGO_MANAGED_MTX_CONFIG"
-unset RINGO_RTSP_PASSWORD
-export RINGO_ID=ringo-01
-docker compose -f compose.yaml -f compose.watari.yaml config --quiet
-docker compose -f compose.yaml -f compose.watari.yaml down
-docker compose -f compose.yaml -f compose.watari.yaml up -d --build --wait
-```
-
-Keep the same project name, volumes and Linux camera overrides. Recreate the entire stack when switching profiles. For discovery, use the [discovery wrapper](DISCOVERY.ko.md) with the same overrides throughout.
-
-Check that the approved Misa reader decodes the first frame and that an incorrect password and another camera path are rejected. From the analysis network, verify that HTTP management, playback and internal API routes are unreachable. Check both sockets and the health result in the operation guide before enabling Serve. A healthy backend alone does not establish playback or isolation.
-
-## Lifecycle
-
-Register only the gateway's exact Docker ID as the logical Ringo instance. The gateway owns the network namespace. Stopping it alone can leave the backend, MediaMTX and capture running. The managed override disables automatic restarts. Use Compose for the whole group and verify device release separately. Multiple instances need distinct project names, aliases, host port mappings, socket directories and camera devices.
-
-[MediaMTX authentication](https://mediamtx.org/docs/features/authentication) · [MediaMTX configuration](https://mediamtx.org/docs/features/configuration)
-
-Version contract and inspection: [VERSIONING.md](VERSIONING.md).
+Review Watari again once Ringo can repeatedly play and recover with a real camera and Misa can independently analyze the stream and recover after a disconnect. Reassess the remaining management and automation needs before resuming development.

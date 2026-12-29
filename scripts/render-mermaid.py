@@ -54,11 +54,13 @@ def validate_links(pairs):
                     raise ValueError(f"{path.relative_to(ROOT)}: missing source {target.relative_to(ROOT)}")
                 if not image:
                     found_src.add(target)
-            if target.is_relative_to(IMAGES) and target.suffix == ".png":
+            elif target.is_relative_to(IMAGES) and target.suffix == ".png":
                 if target not in images:
                     raise ValueError(f"{path.relative_to(ROOT)}: image has no source {target.relative_to(ROOT)}")
                 if image:
                     found_img.add(target)
+            elif not target.exists():
+                raise ValueError(f"{path.relative_to(ROOT)}: broken local link {target.relative_to(ROOT, walk_up=True)}")
     missing = (sources - found_src) | (images - found_img)
     if missing:
         raise ValueError("Unlinked source or image: " + ", ".join(str(p.relative_to(ROOT)) for p in sorted(missing)))
@@ -88,14 +90,14 @@ def render(source, output, staging):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--jobs", type=int, default=2)
-    parser.add_argument("--check-links", action="store_true", help="validate source/image links without rendering")
+    parser.add_argument("--check-links", action="store_true", help="validate local Markdown links without rendering")
     args = parser.parse_args()
     pairs = {p.resolve(): (IMAGES / p.relative_to(SOURCES).with_suffix(".png")).resolve()
              for p in sorted(SOURCES.rglob("*.mmd"))}
     if not pairs:
         raise SystemExit("No Mermaid sources found.")
     validate_links(pairs)
-    print(f"Validated source/image links for {len(pairs)} Mermaid diagrams.", flush=True)
+    print(f"Validated local Markdown links, including assets for {len(pairs)} Mermaid diagrams.", flush=True)
     if args.check_links:
         return
     IMAGES.mkdir(parents=True, exist_ok=True)

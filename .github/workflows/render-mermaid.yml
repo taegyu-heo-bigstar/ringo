@@ -3,7 +3,6 @@ on:
   push:
     branches: [dev]
     paths:
-      - '**.md'
       - 'docs/diagrams/sources/**'
       - 'docs/diagrams/mermaid-config.json'
       - 'docs/diagrams/puppeteer-config.json'
@@ -25,6 +24,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -48,10 +49,20 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin dev
-          if [ "$(git rev-parse origin/dev)" != "$(git rev-parse HEAD)" ]; then
-            echo "A newer dev commit exists; its workflow will render images."
-            exit 0
-          fi
           git commit -m "docs: render Mermaid PNG assets"
-          git push origin HEAD:dev
+          for attempt in 1 2 3; do
+            git fetch origin dev
+            if ! git diff --quiet HEAD origin/dev -- docs/diagrams/sources \
+                docs/diagrams/mermaid-config.json docs/diagrams/puppeteer-config.json \
+                scripts/render-mermaid.py .github/workflows/render-mermaid.yml; then
+              echo "Render inputs changed on dev; the newer run will publish its images."
+              exit 0
+            fi
+            git rebase origin/dev
+            python scripts/render-mermaid.py --check-links
+            if git push origin HEAD:dev; then
+              exit 0
+            fi
+          done
+          echo "Could not publish the generated images to dev."
+          exit 1
