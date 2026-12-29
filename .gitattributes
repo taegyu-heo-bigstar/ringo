@@ -1,0 +1,5 @@
+# Shell scripts and Linux service configs need LF in Windows checkouts.
+*.sh text eol=lf
+/infrastructure/nginx/*.conf text eol=lf
+/infrastructure/nginx/*.inc text eol=lf
+/infrastructure/mediamtx/*.yml text eol=lf
