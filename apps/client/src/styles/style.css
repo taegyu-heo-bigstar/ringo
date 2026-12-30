@@ -894,7 +894,7 @@ tr.skeleton-row td {
     padding: var(--space-4);
 }
 
-.is-loading {
+pre.is-loading {
     opacity: 0.72;
 }
 
@@ -1013,6 +1013,8 @@ footer {
 
     #connection {
         padding: var(--space-1) var(--space-2);
+        max-inline-size: 48%;
+        white-space: normal;
     }
 
     main {

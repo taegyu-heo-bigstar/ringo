@@ -82,12 +82,15 @@ function renderCameras() {
 }
 async function refreshCameras() {
     const epoch=generation;
-    if (!cameras.length) $("camera-list").replaceChildren(skeletonCard(), skeletonCard(), skeletonCard());
+    const cameraList = $("camera-list");
+    if (!cameras.length) cameraList.replaceChildren(skeletonCard(), skeletonCard(), skeletonCard());
     let list, settings;
     try {
         [list, settings] = await Promise.all([api("/shinigami"),api("/system/protocols")]);
     } catch (e) {
-        if (epoch===generation && !cameras.length) renderCameras();
+        if (epoch===generation && cameraList.querySelector(".skeleton-card")) {
+            cameraList.replaceChildren();
+        }
         throw e;
     }
     if (epoch!==generation) return;
