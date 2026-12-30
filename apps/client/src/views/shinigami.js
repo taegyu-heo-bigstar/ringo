@@ -1,14 +1,47 @@
-import {$,say,run,options,element,button,displayObject} from "./dom.js";
+import {$,say,run,options,element,button,displayObject,skeletonCard} from "./dom.js";
 import {api} from "../api/http-client.js";
 export function createCameras({player,showPage,history,settingsView,canManage}) {
     let cameras=[], protocols=[], hostIngress=false, generation=0;
+function createEmptyCameraState() {
+    const box = element("div", undefined, "empty-state");
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.75");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    const body = document.createElementNS(ns, "rect");
+    body.setAttribute("x", "2");
+    body.setAttribute("y", "6");
+    body.setAttribute("width", "14");
+    body.setAttribute("height", "12");
+    body.setAttribute("rx", "2");
+    const lens = document.createElementNS(ns, "path");
+    lens.setAttribute("d", "m16 10 6-3v10l-6-3z");
+    svg.append(body, lens);
+    box.append(
+        svg,
+        element("p", "No cameras available.", "empty-state-title"),
+        element("p", "활성화되었거나 접근 권한이 있는 카메라가 없습니다.", "muted")
+    );
+    return box;
+}
 function renderCameras() {
     const list = $("camera-list");
     list.replaceChildren();
-    if (!cameras.length) list.append(element("p", "No cameras available."));
+    if (!cameras.length) list.append(createEmptyCameraState());
     for (const c of cameras) {
         const card = element("article", undefined, "camera-card");
-        card.append(element("h3", c.name), element("p", c.status),
+        const head = element("div", undefined, "camera-card-head");
+        const statusKey = String(c.status || "unknown").toLowerCase().replace(/[^a-z0-9_-]/g, "");
+        head.append(
+            element("h3", c.name),
+            element("p", c.status, "status-badge status-" + statusKey)
+        );
+        card.append(head,
             element("p", c.width + " × " + c.height + " · " + c.fps + " FPS · " + c.codec, "muted"));
         const actions = element("div", undefined, "toolbar");
         const view = button("View", async () => {
@@ -49,7 +82,14 @@ function renderCameras() {
 }
 async function refreshCameras() {
     const epoch=generation;
-    const [list, settings] = await Promise.all([api("/shinigami"),api("/system/protocols")]);
+    if (!cameras.length) $("camera-list").replaceChildren(skeletonCard(), skeletonCard(), skeletonCard());
+    let list, settings;
+    try {
+        [list, settings] = await Promise.all([api("/shinigami"),api("/system/protocols")]);
+    } catch (e) {
+        if (epoch===generation && !cameras.length) renderCameras();
+        throw e;
+    }
     if (epoch!==generation) return;
     cameras = list; protocols = settings.protocols;
     hostIngress = Boolean(settings.host_rtsp_port);

@@ -8,7 +8,19 @@ import {createDiagnostics} from "./views/diagnostics.js";
 import {bindMonitor} from "./views/monitor.js";
 import {bindEnrollment} from "./views/enrollment.js";
 
-const player = new PlayerController($("video"), state => { $("play-status").textContent = state; }, say);
+const player = new PlayerController($("video"), state => {
+    const badge = $("play-status");
+    const screen = $("video").parentElement;
+    badge.textContent = state;
+    const isLive = state === "Live";
+    const isLoading = state === "Connecting…" || state === "Buffering…";
+    const isError = state === "Connection failed";
+    for (const el of [badge, screen]) {
+        el.classList.toggle("is-live", isLive);
+        el.classList.toggle("is-loading", isLoading);
+        el.classList.toggle("is-error", isError);
+    }
+}, say);
 let role=null, accessGeneration=0;
 const accessEpoch=()=>accessGeneration;
 const settingsView=createSettings(accessEpoch);
@@ -55,8 +67,17 @@ let healthBusy=false;
 async function refreshHealth() {
     if (healthBusy) return;
     healthBusy=true;
-    try { await api("/health"); $("connection").textContent="Host available"; }
-    catch { $("connection").textContent="Host unavailable / access denied"; }
+    const conn = $("connection");
+    try {
+        await api("/health");
+        conn.textContent = "Host available";
+        conn.classList.add("is-online");
+        conn.classList.remove("is-error");
+    } catch {
+        conn.textContent = "Host unavailable / access denied";
+        conn.classList.remove("is-online");
+        conn.classList.add("is-error");
+    }
     finally { healthBusy=false; }
 }
 setInterval(async()=>{

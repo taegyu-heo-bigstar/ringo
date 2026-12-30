@@ -13,7 +13,7 @@
 <script type="module" src="/js/app.js"></script>
 </head>
 <body>
-<header><img src="/icons/icon-192.png" alt="" width="36" height="36"><div><h1>Ringo</h1><small>Private camera monitoring · {{PRODUCT_VERSION}}</small></div><span id="connection" role="status">Checking…</span></header>
+<header><img src="/icons/icon-192.png" alt="" width="32" height="32"><div class="brand"><h1>Ringo</h1><small>Private camera monitoring · {{PRODUCT_VERSION}}</small></div><span id="connection" class="status-pill" role="status">Checking…</span></header>
 <nav aria-label="Main navigation">
 <button data-page="monitor" aria-current="page">Monitor</button>
 <button data-page="shinigami">Shinigami (Camera)</button>
@@ -25,13 +25,13 @@
 <p id="notice" role="status" aria-live="polite"></p>
 <section id="monitor">
 <h2>Monitor</h2>
-<div class="toolbar"><label>Shinigami (Camera) <select id="camera-select"></select></label><label>Protocol <select id="protocol-select"></select></label><button id="refresh-monitor">Refresh</button></div>
+<div class="toolbar toolbar--selectors"><label>Shinigami (Camera) <select id="camera-select"></select></label><label>Protocol <select id="protocol-select"></select></label><button id="refresh-monitor">Refresh</button></div>
 <div class="screen"><video id="video" muted playsinline></video><p id="play-status" role="status">Ready</p></div>
-<div class="toolbar"><button id="play">Play</button><button id="stop">Stop</button><button id="fullscreen">Fullscreen</button><button id="toggle-stats">Statistics</button></div>
+<div class="toolbar toolbar--playback"><button id="play" class="btn-primary">Play</button><button id="stop">Stop</button><button id="fullscreen">Fullscreen</button><button id="toggle-stats">Statistics</button></div>
 <pre id="stats" hidden></pre>
 </section>
 <section id="shinigami" hidden>
-<div class="heading"><h2>Shinigami (Camera)</h2><button id="new-camera" data-admin-only hidden>Summon (Add Camera)</button><button id="refresh-cameras">Refresh</button></div>
+<div class="heading"><h2>Shinigami (Camera)</h2><div class="heading-actions"><button id="new-camera" class="btn-primary" data-admin-only hidden>Summon (Add Camera)</button><button id="refresh-cameras">Refresh</button></div></div>
 <div id="camera-list" class="camera-list"></div>
 <form id="camera-form" hidden>
 <h3 id="form-title">Summon (Add Camera)</h3>
@@ -42,7 +42,7 @@
 <option value="device">Docker camera device</option><option value="host">Windows host webcam</option>
 </select></label>
 <label id="camera-device-field">Camera device <select id="device" required></select></label>
-<label>Description <input id="description" maxlength="1000"></label>
+<label class="field-wide">Description <input id="description" maxlength="1000"></label>
 <label>Width <input id="width" type="number" min="2" max="7680" step="2" value="1280" required></label>
 <label>Height <input id="height" type="number" min="2" max="4320" step="2" value="720" required></label>
 <label>FPS <input id="fps" type="number" min="1" max="120" value="30" required></label>
@@ -52,49 +52,49 @@
 <label class="check"><input id="enabled" type="checkbox" checked> Enabled</label>
 </div>
 <p class="muted">지원 해상도와 FPS는 실제 카메라 및 FFmpeg 실행에 따라 달라집니다.</p>
-<div class="toolbar"><button id="save-camera" type="submit">Summon (Add Camera)</button><button id="cancel-camera" type="button">Cancel</button></div>
+<div class="toolbar"><button id="save-camera" class="btn-primary" type="submit">Summon (Add Camera)</button><button id="cancel-camera" type="button">Cancel</button></div>
 </form>
 <pre id="camera-detail" hidden></pre>
 </section>
 <section id="death-note" hidden>
 <h2 class="note-title">Death Note (Playback History)</h2>
 <p class="muted">논리적 영상 재생 세션 · 종료 시각과 접속 주체는 확인 가능한 범위에서 기록합니다.</p>
-<div class="toolbar">
+<div class="panel filter-panel"><div class="toolbar toolbar--filters">
 <label>Shinigami (Camera) <select id="filter-camera"></select></label>
 <label>IP <input id="filter-ip" placeholder="100.x.x.x"></label>
 <label>Status <select id="filter-status"><option value="">All</option><option>ACTIVE</option><option>CLOSED</option><option>TIMEOUT</option><option>ERROR</option><option>UNKNOWN</option></select></label>
 <label>Protocol <select id="filter-protocol"><option value="">All</option><option>HLS</option><option>LL-HLS</option><option>WebRTC</option></select></label>
 <label>From <input id="filter-from" type="datetime-local"></label><label>To <input id="filter-to" type="datetime-local"></label>
-<button id="refresh-history">Search / Refresh</button></div>
-<div class="table-scroll"><table><thead><tr><th>IP</th><th>Shinigami (Camera)</th><th>Protocol</th><th>Time of Entry (Start Time)</th><th>Time of Death (End Time)</th><th>Duration</th><th>Status</th><th>Cause of Death (Theme)</th><th>Details</th></tr></thead><tbody id="history"></tbody></table></div>
-<div class="toolbar"><button id="prev-history">Previous</button><span id="page-number"></span><button id="next-history">Next</button></div>
+<button id="refresh-history">Search / Refresh</button></div></div>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>IP</th><th>Shinigami (Camera)</th><th>Protocol</th><th>Time of Entry (Start Time)</th><th>Time of Death (End Time)</th><th>Duration</th><th>Status</th><th>Cause of Death (Theme)</th><th>Details</th></tr></thead><tbody id="history"></tbody></table></div>
+<div class="toolbar toolbar--pagination"><button id="prev-history">Previous</button><span id="page-number"></span><button id="next-history">Next</button></div>
 <pre id="history-detail" hidden></pre>
 </section>
-<section id="settings" hidden><h2>Settings</h2><div class="fields"><label>Default Shinigami (Camera) <select id="default-camera"></select></label><label>Preferred Protocol <select id="default-protocol"></select></label><label class="check"><input id="default-stats" type="checkbox"> Show statistics</label></div><button id="save-settings">Save</button><p class="muted">설정은 이 브라우저에만 저장됩니다. 네트워크 및 보안 설정은 Host에서 관리합니다.</p>
-<div data-admin-only hidden>
+<section id="settings" hidden><h2>Settings</h2><div class="panel settings-group"><div class="fields"><label>Default Shinigami (Camera) <select id="default-camera"></select></label><label>Preferred Protocol <select id="default-protocol"></select></label><label class="check"><input id="default-stats" type="checkbox"> Show statistics</label></div><div class="toolbar"><button id="save-settings" class="btn-primary">Save</button></div><p class="muted">설정은 이 브라우저에만 저장됩니다. 네트워크 및 보안 설정은 Host에서 관리합니다.</p></div>
+<div class="panel settings-group" data-admin-only hidden>
 <div class="heading"><h3>분석 서비스</h3><button id="find-misa" type="button">Misa 탐색</button></div>
 <p class="muted">전용 네트워크의 실행 인스턴스만 표시합니다. 영상 연결은 Misa에서 승인하세요.</p>
 <div id="misa-results" role="status"></div>
 </div>
-<section id="enrollment" aria-labelledby="device-key-title">
+<section id="enrollment" class="panel settings-group" aria-labelledby="device-key-title">
 <h3 id="device-key-title" tabindex="-1">Device Key</h3>
 <p id="enrollment-status" role="status">Checking policy…</p>
 <p class="muted">Only scan a QR displayed on the local Host. Do not save, photograph or share the secret. A trusted browser and Host are required.</p>
 <div class="toolbar"><button id="enroll-scan">Scan QR</button><button id="enroll-stop-scan">Stop scanner</button></div>
 <video id="enroll-preview" muted playsinline hidden></video>
-<label>Manual local payload <input id="enroll-payload" type="password" autocomplete="off" spellcheck="false" maxlength="2048"></label>
-<button id="enroll-submit">Register</button>
-<div class="toolbar"><button id="device-auth">Authenticate</button><button id="device-logout">Close session</button><button id="device-forget">Forget local key</button></div>
+<div class="enroll-manual"><label>Manual local payload <input id="enroll-payload" type="password" autocomplete="off" spellcheck="false" maxlength="2048"></label>
+<button id="enroll-submit" class="btn-primary">Register</button></div>
+<div class="toolbar"><button id="device-auth" class="btn-primary">Authenticate</button><button id="device-logout">Close session</button><button id="device-forget" class="btn-danger">Forget local key</button></div>
 <p class="muted">Local deletion is not server revocation. The Host must separately revoke a lost device.</p>
 </section>
 </section>
 <section id="diagnostics" hidden>
 <div class="heading"><h2>Diagnostics</h2><button id="refresh-diagnostics">Refresh</button></div>
 <p class="muted">Observed operational conditions and client-reported events. Unknown values are not proof of health.</p>
-<h3>System status</h3><pre id="diagnostic-status">Not checked</pre>
-<h3>Active faults</h3><p id="fault-summary"></p><pre id="fault-active"></pre>
-<h3>Recent fault events</h3>
-<div class="table-scroll"><table><thead><tr><th>Time</th><th>Severity</th><th>Code</th><th>Camera ID</th><th>State</th><th>Source</th><th>Count</th></tr></thead><tbody id="fault-history"></tbody></table></div>
+<div class="diag-group"><h3>System status</h3><pre id="diagnostic-status">Not checked</pre></div>
+<div class="diag-group"><h3>Active faults</h3><p id="fault-summary"></p><pre id="fault-active"></pre></div>
+<div class="diag-group"><h3>Recent fault events</h3>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Time</th><th>Severity</th><th>Code</th><th>Camera ID</th><th>State</th><th>Source</th><th>Count</th></tr></thead><tbody id="fault-history"></tbody></table></div></div>
 </section>
 </main>
 <footer>Local-first · No cloud video storage</footer>
