@@ -1,9 +1,11 @@
 import {$, run, options} from "./dom.js";
 import {PlayerController} from "../controllers/player-controller.js";
 
+const MAX_TILES = 4;
+
 export function createMonitor({getPreferences, validateResume}) {
-    let cameras = [], protocols = [], inventoryKey = "", epoch = 0;
-    const grid = $("monitor-grid"), toggle = $("toggle-camera-grid");
+    let cameras = [], protocols = [], inventoryKey = "", epoch = 0, count = 1;
+    const grid = $("monitor-grid"), countSelect = $("monitor-camera-count");
     const monitorVisible = () => !$("monitor").hidden;
     const visible = t => !t.root.hidden;
     const usable = c => c && c.id != null && c.enabled !== false && !c.disabled;
@@ -22,7 +24,22 @@ export function createMonitor({getPreferences, validateResume}) {
             el.classList.toggle("is-error", s === "Connection failed");
         }
     };
-    const tiles = ["", "-2"].map((suffix, index) => {
+
+    // Tiles 3 and 4 are cloned from the pristine hidden tile 2 before anything is bound.
+    // Ids are rewritten while the clone is detached, so the document never holds duplicates.
+    const sample = document.getElementById("monitor-camera-2");
+    for (let n = 3; n <= MAX_TILES; n++) {
+        if (!sample || document.getElementById("monitor-camera-" + n)) continue;
+        const node = sample.cloneNode(true);
+        node.id = "monitor-camera-" + n;
+        node.hidden = true;
+        node.setAttribute("aria-label", "Camera " + n);
+        for (const el of node.querySelectorAll("[id]")) el.id = el.id.replace(/-2$/, "-" + n);
+        grid.append(node);
+    }
+
+    function makeTile(index) {
+        const suffix = index === 0 ? "" : "-" + (index + 1);
         const el = name => $(name + suffix);
         const t = {index, root: $("monitor-camera-" + (index + 1)), video: el("video"), camera: el("camera-select"),
             protocol: el("protocol-select"), status: el("play-status"), play: el("play"), stop: el("stop"),
@@ -30,10 +47,21 @@ export function createMonitor({getPreferences, validateResume}) {
             resume: null};
         t.player = new PlayerController(t.video, s => setStatus(t, s), m => showError(t, m));
         return t;
-    });
-    const [primary, second] = tiles;
-    const other = t => tiles[1 - t.index];
-    const takenBy = t => visible(other(t)) ? other(t).camera.value : "";
+    }
+    const tiles = Array.from({length: MAX_TILES}, (_, i) => makeTile(i));
+    const primary = tiles[0];
+
+    // Cameras held by every other visible tile: selected, playing or pending resume.
+    const takenBy = t => {
+        const taken = new Set();
+        for (const o of tiles) {
+            if (o === t || !visible(o)) continue;
+            if (o.camera.value) taken.add(o.camera.value);
+            const live = o.player.current || o.resume;
+            if (live) taken.add(String(live.cameraId));
+        }
+        return taken;
+    };
 
     // Errors stay local to the tile that raised them.
     const act = (t, fn) => async event => {
@@ -52,13 +80,13 @@ export function createMonitor({getPreferences, validateResume}) {
     function mark() {
         for (const t of tiles) {
             const taken = takenBy(t);
-            for (const o of t.camera.options) o.disabled = Boolean(taken) && o.value === taken;
+            for (const o of t.camera.options) o.disabled = o.value !== "" && taken.has(o.value);
         }
     }
 
     function fill(t, replace) {
         const ids = validIds(), taken = takenBy(t), prefs = getPreferences?.() || {};
-        const free = v => v != null && v !== "" && ids.includes(String(v)) && String(v) !== taken;
+        const free = v => v != null && v !== "" && ids.includes(String(v)) && !taken.has(String(v));
         const cam = [t.camera.value, t.index === 0 ? prefs.camera : ""].find(free);
         const proto = [t.protocol.value, prefs.protocol, ...protocols].find(p => protocols.includes(p));
         if (replace) {
@@ -70,13 +98,16 @@ export function createMonitor({getPreferences, validateResume}) {
     }
 
     async function start(t) {
-        const id = Number(t.camera.value), protocol = t.protocol.value, o = other(t);
+        const id = Number(t.camera.value), protocol = t.protocol.value;
         if (document.hidden || !monitorVisible() || !visible(t)) return;
         if (!id || !validIds().includes(String(id))) throw new Error("Select a camera first");
         if (!protocols.includes(protocol)) throw new Error("Protocol unavailable");
         if (t.player.current?.cameraId === id && t.player.current.protocol === protocol) return;
-        if (o.player.current?.cameraId === id || o.resume?.cameraId === id || (visible(o) && Number(o.camera.value) === id))
-            throw new Error("Camera already in use");
+        for (const o of tiles) {
+            if (o === t) continue;
+            if (o.player.current?.cameraId === id || o.resume?.cameraId === id || (visible(o) && Number(o.camera.value) === id))
+                throw new Error("Camera already in use");
+        }
         t.resume = null;
         await t.player.start(id, protocol);
     }
@@ -90,14 +121,27 @@ export function createMonitor({getPreferences, validateResume}) {
         }
     }
 
-    function setDual(on) {
-        if (on) second.stats.hidden = primary.stats.hidden;
-        else { stopTile(second, "USER_STOP"); showError(second, ""); }
-        second.root.hidden = !on;
-        grid.classList.toggle("is-dual", on);
-        toggle.setAttribute("aria-expanded", String(on));
-        toggle.textContent = on ? "Remove second camera" : "Add second camera";
-        if (on) fill(second, false);
+    function setCount(value) {
+        const n = Number(value);
+        // Invalid input keeps the current count; valid input is capped to 1..MAX_TILES.
+        if (Number.isInteger(n)) count = Math.min(MAX_TILES, Math.max(1, n));
+        for (const t of tiles) {
+            const on = t.index < count;
+            if (on && !visible(t)) {
+                // Newly shown tiles never auto-play; they only pick a free selection.
+                t.resume = null;
+                t.stats.hidden = primary.stats.hidden;
+                t.root.hidden = false;
+                fill(t, false);
+            } else if (!on && visible(t)) {
+                stopTile(t, "USER_STOP");
+                showError(t, "");
+                t.root.hidden = true;
+            }
+        }
+        grid.classList.toggle("is-dual", count > 1);
+        grid.dataset.count = String(count);
+        countSelect.value = String(count);
         mark();
     }
 
@@ -115,7 +159,8 @@ export function createMonitor({getPreferences, validateResume}) {
         });
         t.toggleStats.onclick = () => { t.stats.hidden = !t.stats.hidden; };
     }
-    toggle.onclick = () => setDual(second.root.hidden);
+    countSelect.onchange = () => setCount(countSelect.value);
+    setCount(1);
 
     function stopAll(reason = "USER_STOP") {
         epoch++;
@@ -138,9 +183,10 @@ export function createMonitor({getPreferences, validateResume}) {
     }
 
     function selectCamera(id) {
-        const value = String(id);
-        if (visible(second) && second.camera.value === value) { second.camera.focus(); return; }
-        if (primary.camera.value === value) { primary.camera.focus(); return; }
+        const value = String(id), cameraId = Number(id);
+        const holder = tiles.find(t => visible(t) && (t.camera.value === value ||
+            t.player.current?.cameraId === cameraId || t.resume?.cameraId === cameraId));
+        if (holder) { holder.camera.focus(); return; }
         if (!validIds().includes(value)) return;
         primary.camera.value = value;
         return act(primary, () => switched(primary, "CAMERA_SWITCH"))();
