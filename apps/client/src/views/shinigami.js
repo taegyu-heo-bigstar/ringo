@@ -1,7 +1,7 @@
 import {$,say,run,options,element,button,displayObject,skeletonCard} from "./dom.js";
 import {api} from "../api/http-client.js";
-export function createCameras({player,showPage,history,settingsView,canManage}) {
-    let cameras=[], protocols=[], hostIngress=false, generation=0;
+export function createCameras({monitor,showPage,history,settingsView,canManage}) {
+    let cameras=[], protocols=[], hostIngress=false, generation=0, requestSeq=0, pending=null;
 function createEmptyCameraState() {
     const box = element("div", undefined, "empty-state");
     const ns = "http://www.w3.org/2000/svg";
@@ -45,7 +45,7 @@ function renderCameras() {
             element("p", c.width + " × " + c.height + " · " + c.fps + " FPS · " + c.codec, "muted"));
         const actions = element("div", undefined, "toolbar");
         const view = button("View", async () => {
-            await showPage("monitor"); $("camera-select").value = String(c.id);
+            await showPage("monitor"); monitor.selectCamera(c.id);
         });
         view.disabled = !c.enabled;
         actions.append(view, button("Details", async () => {
@@ -56,7 +56,7 @@ function renderCameras() {
             button("Edit", () => openForm(c)),
             button(c.enabled ? "Disable" : "Enable", async () => {
                 if (c.enabled && !confirm("Disable this camera and stop its stream?")) return;
-                if (player.current?.cameraId === c.id) player.stop("USER_STOP");
+                if (c.enabled) monitor.stopCamera(c.id,"USER_STOP");
                 await api("/shinigami/" + c.id + (c.enabled ? "/disable" : "/enable"), {method:"POST"});
                 await refreshCameras();
             }),
@@ -80,22 +80,28 @@ function renderCameras() {
         card.append(actions); list.append(card);
     }
 }
-async function refreshCameras() {
+function refreshCameras() {
+    const request=loadCameras();
+    pending=request;
+    return request;
+}
+async function loadCameras() {
+    const seq=++requestSeq;
     const epoch=generation;
     if (!cameras.length) $("camera-list").replaceChildren(skeletonCard(), skeletonCard(), skeletonCard());
     let list, settings;
     try {
         [list, settings] = await Promise.all([api("/shinigami"),api("/system/protocols")]);
     } catch (e) {
+        if (epoch===generation && seq!==requestSeq) return pending;
         if (epoch===generation && !cameras.length) renderCameras();
         throw e;
     }
     if (epoch!==generation) return;
+    if (seq!==requestSeq) return pending;
     cameras = list; protocols = settings.protocols;
     hostIngress = Boolean(settings.host_rtsp_port);
-    const selected = $("camera-select").value || settingsView.get().camera;
-    options($("camera-select"), cameras.filter(c => c.enabled).map(c => [c.id,c.name + " (" + c.status + ")"]),selected,"Select camera");
-    options($("protocol-select"),protocols.map(p => [p,p]),$("protocol-select").value || settingsView.get().protocol);
+    monitor.setInventory(cameras, protocols);
     options($("filter-camera"),cameras.map(c => [c.id,c.name]),$("filter-camera").value,"All");
     options($("default-camera"),cameras.map(c => [c.id,c.name]),settingsView.get().camera,"None");
     options($("default-protocol"),protocols.map(p => [p,p]),settingsView.get().protocol,"Automatic");
@@ -161,13 +167,13 @@ $("camera-form").onsubmit = run(async event => {
 });
     function clear() {
         generation++;
-        cameras=[];protocols=[];hostIngress=false;
+        cameras=[];protocols=[];hostIngress=false;pending=null;
         $("camera-list").replaceChildren();
         $("camera-detail").replaceChildren();
         $("camera-detail").hidden=true;
         $("camera-form").reset();
         $("camera-form").hidden=true;
-        for (const id of ["device","camera-select","filter-camera","default-camera","protocol-select","default-protocol"])
+        for (const id of ["device","filter-camera","default-camera","default-protocol"])
             $(id).replaceChildren();
     }
     return {refresh:refreshCameras,clear};

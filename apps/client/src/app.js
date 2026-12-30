@@ -1,35 +1,30 @@
 import {api} from "./api/http-client.js";
-import {PlayerController} from "./controllers/player-controller.js";
 import {$,say,run} from "./views/dom.js";
 import {createSettings} from "./views/settings.js";
 import {createCameras} from "./views/shinigami.js";
 import {createHistory} from "./views/death-note.js";
 import {createDiagnostics} from "./views/diagnostics.js";
-import {bindMonitor} from "./views/monitor.js";
+import {createMonitor} from "./views/monitor.js";
 import {bindEnrollment} from "./views/enrollment.js";
 
-const player = new PlayerController($("video"), state => {
-    const badge = $("play-status");
-    const screen = $("video").parentElement;
-    badge.textContent = state;
-    const isLive = state === "Live";
-    const isLoading = state === "Connecting…" || state === "Buffering…";
-    const isError = state === "Connection failed";
-    for (const el of [badge, screen]) {
-        el.classList.toggle("is-live", isLive);
-        el.classList.toggle("is-loading", isLoading);
-        el.classList.toggle("is-error", isError);
-    }
-}, say);
 let role=null, accessGeneration=0;
 const accessEpoch=()=>accessGeneration;
 const settingsView=createSettings(accessEpoch);
 const history=createHistory(accessEpoch);
 const diagnostics=createDiagnostics(accessEpoch);
 const canManage=()=>role==="local"||role==="admin";
-const cameras=createCameras({player,showPage,history,settingsView,canManage});
-bindMonitor(player,cameras);
-const enrollment=bindEnrollment({player,showPage,refreshAccess,clearAccess});
+const monitor=createMonitor({getPreferences: settingsView.get, validateResume: async () => {
+    if (!role) return false;
+    const epoch=accessGeneration;
+    try { await refreshAccess(); }
+    catch { await loseAccess(epoch); return false; }
+    try { await cameras.refresh(); }
+    catch { return false; }
+    return epoch===accessGeneration && Boolean(role);
+}});
+const cameras=createCameras({monitor,showPage,history,settingsView,canManage});
+monitor.bindRefresh(()=>cameras.refresh());
+const enrollment=bindEnrollment({showPage,refreshAccess,clearAccess});
 
 function setRole(next) {
     role=next;
@@ -38,10 +33,16 @@ function setRole(next) {
 function clearAccess() {
     accessGeneration++;
     setRole(null);
-    player.stop();
+    monitor.clear();
     cameras.clear();
     for (const id of ["history","history-detail","diagnostic-status","fault-summary","fault-active","fault-history","misa-results"])
         $(id).replaceChildren();
+}
+async function loseAccess(epoch) {
+    if (epoch!==accessGeneration) return;
+    clearAccess();
+    await showPage("settings", {refreshSettings:false});
+    say("Device access unavailable. Authenticate again.");
 }
 async function refreshAccess() {
     const epoch=accessGeneration;
@@ -53,7 +54,7 @@ async function refreshAccess() {
 async function showPage(page, {refreshSettings = true} = {}) {
     if ((page==="death-note"||page==="diagnostics")&&!canManage()) return;
     if (page !== "settings") enrollment.stopScan();
-    if (page !== "monitor" && player.current) player.stop("USER_STOP");
+    if (page !== "monitor" && !$("monitor").hidden) monitor.stopAll("USER_STOP");
     for (const section of document.querySelectorAll("main > section")) section.hidden = section.id !== page;
     for (const btn of document.querySelectorAll("nav button")) {
         if (btn.dataset.page === page) btn.setAttribute("aria-current","page");
@@ -80,18 +81,21 @@ async function refreshHealth() {
     }
     finally { healthBusy=false; }
 }
+let pollBusy=false;
 setInterval(async()=>{
-    await refreshHealth();
-    if (role && role!=="local") {
+    if (pollBusy) return;
+    pollBusy=true;
+    try {
+        await refreshHealth();
+        if (!role) return;
         const epoch=accessGeneration;
-        try { await refreshAccess(); }
-        catch {
-            if (epoch!==accessGeneration) return;
-            clearAccess();
-            await showPage("settings", {refreshSettings:false});
-            say("Device access unavailable. Authenticate again.");
+        if (role!=="local") {
+            try { await refreshAccess(); }
+            catch { await loseAccess(epoch); return; }
         }
-    }
+        if (epoch!==accessGeneration || $("monitor").hidden) return;
+        try { await cameras.refresh(); } catch {}
+    } finally { pollBusy=false; }
 },10000);
 for (const btn of document.querySelectorAll("nav button")) btn.addEventListener("click",run(()=>showPage(btn.dataset.page)));
 run(async ()=>{

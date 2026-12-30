@@ -25,10 +25,23 @@
 <p id="notice" role="status" aria-live="polite"></p>
 <section id="monitor">
 <h2>Monitor</h2>
-<div class="toolbar toolbar--selectors"><label>Shinigami (Camera) <select id="camera-select"></select></label><label>Protocol <select id="protocol-select"></select></label><button id="refresh-monitor">Refresh</button></div>
-<div class="screen"><video id="video" muted playsinline></video><p id="play-status" role="status">Ready</p></div>
+<div class="toolbar monitor-actions"><button id="toggle-camera-grid" type="button" aria-expanded="false" aria-controls="monitor-camera-2">Add second camera</button><button id="refresh-monitor" type="button">Refresh</button></div>
+<div id="monitor-grid" class="monitor-grid">
+<div id="monitor-camera-1" class="monitor-tile" role="group" aria-label="Camera 1">
+<div class="monitor-selectors"><label>Shinigami (Camera) <select id="camera-select"></select></label><label>Protocol <select id="protocol-select"></select></label></div>
+<div class="screen"><video id="video" muted playsinline></video><p id="play-status" class="monitor-play-status" role="status">Ready</p></div>
+<p id="play-error" class="monitor-play-error" role="alert" hidden></p>
 <div class="toolbar toolbar--playback"><button id="play" class="btn-primary">Play</button><button id="stop">Stop</button><button id="fullscreen">Fullscreen</button><button id="toggle-stats">Statistics</button></div>
 <pre id="stats" hidden></pre>
+</div>
+<div id="monitor-camera-2" class="monitor-tile" role="group" aria-label="Camera 2" hidden>
+<div class="monitor-selectors"><label>Shinigami (Camera) <select id="camera-select-2"></select></label><label>Protocol <select id="protocol-select-2"></select></label></div>
+<div class="screen"><video id="video-2" muted playsinline></video><p id="play-status-2" class="monitor-play-status" role="status">Ready</p></div>
+<p id="play-error-2" class="monitor-play-error" role="alert" hidden></p>
+<div class="toolbar toolbar--playback"><button id="play-2" class="btn-primary" type="button">Play</button><button id="stop-2" type="button">Stop</button><button id="fullscreen-2" type="button">Fullscreen</button><button id="toggle-stats-2" type="button">Statistics</button></div>
+<pre id="stats-2" hidden></pre>
+</div>
+</div>
 </section>
 <section id="shinigami" hidden>
 <div class="heading"><h2>Shinigami (Camera)</h2><div class="heading-actions"><button id="new-camera" class="btn-primary" data-admin-only hidden>Summon (Add Camera)</button><button id="refresh-cameras">Refresh</button></div></div>

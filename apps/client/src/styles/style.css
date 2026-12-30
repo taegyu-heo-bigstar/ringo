@@ -483,27 +483,6 @@ input[type="checkbox"] {
     margin: var(--space-6) 0 0;
 }
 
-.toolbar--selectors {
-    display: grid;
-    grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
-    gap: var(--space-4) var(--grid-gutter);
-    align-items: end;
-    margin: var(--space-6) 0 var(--space-6);
-}
-
-.toolbar--selectors > label:nth-child(1) {
-    grid-column: span 5;
-}
-
-.toolbar--selectors > label:nth-child(2) {
-    grid-column: span 4;
-}
-
-.toolbar--selectors > button {
-    grid-column: span 3;
-    width: 100%;
-}
-
 .toolbar--playback {
     margin: var(--space-6) 0 0;
     gap: var(--space-3);
@@ -570,7 +549,7 @@ input[type="checkbox"] {
     display: block;
 }
 
-#play-status {
+.monitor-play-status {
     position: absolute;
     bottom: var(--space-2);
     left: var(--space-2);
@@ -585,22 +564,73 @@ input[type="checkbox"] {
     line-height: 1.5;
 }
 
-#play-status.is-live {
+.monitor-play-status.is-live {
     border-color: var(--success-border);
     background: var(--success-bg);
     color: var(--success-text);
 }
 
-#play-status.is-loading {
+.monitor-play-status.is-loading {
     border-color: var(--warning-border);
     background: var(--warning-bg);
     color: var(--warning-text);
 }
 
-#play-status.is-error {
+.monitor-play-status.is-error {
     border-color: var(--error-border);
     background: var(--error-bg);
     color: var(--error-text);
+}
+
+/* Monitor camera grid (one tile by default, two equal tiles when .is-dual) */
+.monitor-actions {
+    margin: 0 0 var(--space-6);
+}
+
+.monitor-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8) var(--grid-gutter);
+    align-items: start;
+}
+
+.monitor-grid.is-dual {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.monitor-tile {
+    min-width: 0;
+}
+
+.monitor-selectors {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-4);
+    margin: 0 0 var(--space-4);
+}
+
+.monitor-selectors > label {
+    flex: 1 1 160px;
+}
+
+.monitor-tile .monitor-play-error {
+    max-width: none;
+    margin: var(--space-3) 0 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-control);
+    border: 1px solid var(--error-border);
+    background: var(--error-bg);
+    color: var(--error-text);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+    .monitor-grid.is-dual {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 /* Surfaces: Panels, Cards, Forms, Pre */
@@ -894,7 +924,7 @@ tr.skeleton-row td {
     padding: var(--space-4);
 }
 
-.is-loading {
+pre.is-loading {
     opacity: 0.72;
 }
 
@@ -974,18 +1004,6 @@ footer {
         flex: 1;
     }
 
-    .toolbar--selectors > label:nth-child(1) {
-        grid-column: span 4;
-    }
-
-    .toolbar--selectors > label:nth-child(2) {
-        grid-column: span 2;
-    }
-
-    .toolbar--selectors > button {
-        grid-column: span 2;
-    }
-
     .fields > label.field-wide {
         grid-column: 1 / -1;
     }
@@ -1035,18 +1053,6 @@ footer {
         flex: 1 1 auto;
     }
 
-    .toolbar--selectors > label:nth-child(1) {
-        grid-column: span 4;
-    }
-
-    .toolbar--selectors > label:nth-child(2) {
-        grid-column: span 2;
-    }
-
-    .toolbar--selectors > button {
-        grid-column: span 2;
-    }
-
     .toolbar--playback {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1076,7 +1082,7 @@ footer {
         border-radius: var(--radius-table);
     }
 
-    #play-status {
+    .monitor-play-status {
         border-radius: var(--radius-sm);
     }
 
