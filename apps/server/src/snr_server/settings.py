@@ -22,6 +22,9 @@ class Settings:
     heartbeat_seconds: int = 15
     timeout_seconds: int = 45
     host_rtsp_port: int = 0
+    video_encoder: str = "libx264"
+    v4l2_input_format: str = ""
+    test_source_count: int = 1
 
     @classmethod
     def from_env(cls):
@@ -42,6 +45,9 @@ class Settings:
             hls_cdn_secret=os.getenv("SNR_HLS_CDN_SECRET",""),
             key_store_path=Path(os.getenv("SNR_KEY_STORE_PATH","runtime/keys")),
             host_rtsp_port=int(os.getenv("SNR_HOST_RTSP_PORT", "0")),
+            video_encoder=os.getenv("SNR_VIDEO_ENCODER", "") or "libx264",
+            v4l2_input_format=os.getenv("SNR_V4L2_INPUT_FORMAT", ""),
+            test_source_count=int(os.getenv("SNR_TEST_SOURCE_COUNT", "1")),
         )
 
     def validate(self):
@@ -64,3 +70,9 @@ class Settings:
             raise ValueError("Invalid session timeouts")
         if not 0 <= self.host_rtsp_port <= 65535:
             raise ValueError("Invalid Windows camera RTSP port")
+        if self.video_encoder not in {"libx264", "h264_nvenc"}:
+            raise ValueError("SNR_VIDEO_ENCODER must be libx264 or h264_nvenc")
+        if self.v4l2_input_format not in {"", "mjpeg"}:
+            raise ValueError("SNR_V4L2_INPUT_FORMAT must be empty or mjpeg")
+        if not 1 <= self.test_source_count <= 4:
+            raise ValueError("SNR_TEST_SOURCE_COUNT must be between 1 and 4")

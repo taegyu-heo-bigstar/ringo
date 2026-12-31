@@ -6,6 +6,9 @@ import {WebRTCPlayer} from "../players/webrtc-player.js";
 import {requiresCrypto,activeSession} from "../crypto/auth.js";
 import {PROFILE} from "../crypto/keys.js";
 
+// Per-player measurement window. Samples are a small bounded ring, never a full history.
+const WINDOW_MS = 2000, SAMPLE_MS = 250, MAX_SAMPLES = 12, MIN_SPAN_MS = 500;
+
 export class PlayerController {
     constructor(video, onStatus, onError) {
         this.video = video; this.onStatus = onStatus; this.onError = onError; this.current = null;
@@ -17,7 +20,8 @@ export class PlayerController {
         this.stop("USER_STOP");
         const p = {cameraId, protocol, player:null, sid:null, creating:false, heartbeat:null,
             startup:null, frame:null, lastTime:null, startTime:performance.now(), firstFrame:null,
-            closed:false, listeners:[], busy:false, watchdog:null, lastAdvance:null, sample:null, buffering:false};
+            closed:false, listeners:[], busy:false, watchdog:null, lastAdvance:null, sample:null, buffering:false,
+            meter:{rvfc:false, count:0, samples:[], dropBase:null, age:null, ageAt:0}};
         this.current = p;
         const active = () => this.current === p && !p.closed;
         const error = (message, code="PLY_PLAYBACK_FAILED") => {
@@ -35,6 +39,8 @@ export class PlayerController {
         const firstFrame = () => {
             if (!active() || p.firstFrame !== null) return;
             p.firstFrame = performance.now();
+            const dropped = this.video.getVideoPlaybackQuality?.()?.droppedVideoFrames;
+            p.meter.dropBase = Number.isFinite(dropped) ? dropped : null;
             clearTimeout(p.startup);
             this.onStatus("Live");
             p.lastAdvance = performance.now();
@@ -47,16 +53,48 @@ export class PlayerController {
                 }
             });
         };
+        const sampleFrames = (now, count) => {
+            const m = p.meter;
+            if (count < m.count) m.samples.length = 0;
+            m.count = count;
+            const last = m.samples[m.samples.length-1];
+            if (!last || now-last.t >= SAMPLE_MS) {
+                m.samples.push({t:now, n:count});
+                while (m.samples.length > MAX_SAMPLES || now-m.samples[0].t > WINDOW_MS) m.samples.shift();
+            }
+        };
+        const resetMeter = () => { p.meter.samples.length = 0; p.meter.age = null; };
+        // Runs once per presented frame while this player is active; cancelled in stop().
+        const onFrame = (now, metadata) => {
+            p.frame = null;
+            if (!active()) return;
+            firstFrame();
+            const m = p.meter;
+            m.rvfc = true;
+            const presented = metadata?.presentedFrames;
+            sampleFrames(now, Number.isFinite(presented) ? presented : m.count+1);
+            if (p.protocol === "WebRTC") {
+                // captureTime is the browser's estimate of the sender capture instant on the local clock.
+                const capture = metadata?.captureTime;
+                const shown = Number.isFinite(metadata?.expectedDisplayTime) ? metadata.expectedDisplayTime : now;
+                const age = shown-capture;
+                if (Number.isFinite(capture) && capture > 0 && age > 0 && age < 60000) {
+                    m.age = m.age === null ? age : m.age+(age-m.age)*0.1;
+                    m.ageAt = now;
+                }
+            }
+            p.frame = this.video.requestVideoFrameCallback(onFrame);
+        };
         listen("playing", () => {
             if (!active()) return;
             p.buffering = false;
-            if (p.firstFrame !== null) { this.onStatus("Live"); return; }
+            if (p.firstFrame !== null) this.onStatus("Live");
             if (typeof this.video.requestVideoFrameCallback === "function") {
-                if (p.frame === null) p.frame = this.video.requestVideoFrameCallback(firstFrame);
+                if (p.frame === null) p.frame = this.video.requestVideoFrameCallback(onFrame);
             } else firstFrame();
         });
         listen("waiting", () => { if (active()) { p.buffering = true; this.onStatus("Buffering…"); } });
-        const visibility = () => { p.lastAdvance=performance.now(); p.sample=null; };
+        const visibility = () => { p.lastAdvance=performance.now(); p.sample=null; resetMeter(); };
         document.addEventListener("visibilitychange",visibility);
         p.visibility = visibility;
         p.watchdog = setInterval(() => {
@@ -64,13 +102,15 @@ export class PlayerController {
             const now = performance.now();
             // Background/mobile throttling and an intentional pause are not faults.
             if (document.hidden || this.video.paused) {
-                p.lastAdvance=now; p.sample=null; return;
+                p.lastAdvance=now; p.sample=null; resetMeter(); return;
             }
             const quality = this.video.getVideoPlaybackQuality?.();
             const decoded = quality?.totalVideoFrames;
             const dropped = quality?.droppedVideoFrames;
-            const sample = Number.isFinite(decoded) && decoded > 0 && Number.isFinite(dropped)
-                ? decoded-dropped : this.video.currentTime;
+            const counted = Number.isFinite(decoded) && decoded > 0 && Number.isFinite(dropped);
+            const sample = counted ? decoded-dropped : this.video.currentTime;
+            // Fallback FPS source for browsers without requestVideoFrameCallback.
+            if (!p.meter.rvfc && counted) sampleFrames(now, sample);
             if (p.sample === null || sample !== p.sample) {
                 p.sample=sample; p.lastAdvance=now;
             } else if (now-p.lastAdvance >= 20000) {
@@ -114,6 +154,7 @@ export class PlayerController {
             clearTimeout(p.startup); clearInterval(p.heartbeat); clearInterval(p.watchdog);
             if (p.visibility) document.removeEventListener("visibilitychange",p.visibility);
             if (p.frame !== null && this.video.cancelVideoFrameCallback) this.video.cancelVideoFrameCallback(p.frame);
+            p.frame = null;
             for (const [event, handler] of p.listeners) this.video.removeEventListener(event, handler);
             p.player?.disconnect();
             closeSession.call(this,p,reason);
@@ -124,16 +165,32 @@ export class PlayerController {
         this.video.load();
         this.onStatus("Stopped");
     }
+    measuredFps(p, now) {
+        if (!p || p.firstFrame == null || document.hidden || this.video.paused) return "N/A";
+        const m = p.meter;
+        if (!m.samples.length) return "N/A";
+        const oldest = m.samples.find(s => s.t >= now-WINDOW_MS);
+        // Samples exist but none are recent: no frame was presented in the window.
+        if (!oldest) return 0;
+        const span = now-oldest.t;
+        if (span < MIN_SPAN_MS) return "N/A";
+        return Math.round((m.count-oldest.n)/span*10000)/10;
+    }
     getStats() {
         const p = this.current, v = this.video, q = v.getVideoPlaybackQuality?.();
+        const now = performance.now(), m = p?.meter, dropped = q?.droppedVideoFrames;
         return {
             Protocol: p?.protocol ?? "N/A",
             "Application encryption": p?.firstFrame!=null ? (p.encrypted?"AES-256-GCM (experimental)":"OFF") : "Not verified",
             Resolution: v.videoWidth ? v.videoWidth + " × " + v.videoHeight : "N/A",
-            "Dropped frames": q?.droppedVideoFrames ?? "N/A",
+            "Dropped frames": Number.isFinite(dropped)
+                ? (m?.dropBase != null && dropped >= m.dropBase ? dropped-m.dropBase : dropped) : "N/A",
             "Startup time (ms)": p?.firstFrame != null ? Math.round(p.firstFrame - p.startTime) : "N/A",
             "Elapsed (seconds)": p?.firstFrame != null ? Math.round((performance.now()-p.firstFrame)/1000) : "N/A",
-            FPS: "N/A", Bitrate: "N/A", "End-to-end latency": "N/A"
+            FPS: this.measuredFps(p, now), Bitrate: "N/A",
+            "WebRTC estimated capture age (ms)": p?.protocol === "WebRTC" && m.age !== null && now-m.ageAt <= WINDOW_MS
+                ? (Math.round(m.age) || "<1") : "N/A",
+            "End-to-end latency": "N/A"
         };
     }
 }

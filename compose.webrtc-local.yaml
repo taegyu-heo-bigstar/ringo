@@ -1,0 +1,23 @@
+# Opt-in overlay: WebRTC playback for a browser on this same Linux workstation.
+# Use only together with local development mode, which you must set yourself:
+#   SNR_LOCAL_DEV=1 docker compose -f compose.yaml -f compose.webrtc-local.yaml up
+# The gateway refuses to start in any other mode while SNR_WEBRTC=1.
+services:
+  gateway:
+    ports:
+      # ICE media only, host loopback only. Signalling stays behind Nginx on 8080.
+      - "127.0.0.1:8189:8189/udp"
+    environment:
+      SNR_WEBRTC: "1"
+
+  mediamtx:
+    environment:
+      MTX_WEBRTC: "yes"
+      MTX_WEBRTCLOCALUDPADDRESS: ":8189"
+      # Advertise only the host loopback candidate, never container interfaces.
+      MTX_WEBRTCIPSFROMINTERFACES: "no"
+      MTX_WEBRTCADDITIONALHOSTS: "127.0.0.1"
+
+  backend:
+    environment:
+      SNR_WEBRTC: "1"

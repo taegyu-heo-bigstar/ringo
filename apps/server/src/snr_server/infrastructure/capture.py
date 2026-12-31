@@ -14,7 +14,7 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-def list_devices(ffmpeg="ffmpeg", allow_test=False):
+def list_devices(ffmpeg="ffmpeg", allow_test=False, test_source_count=1):
     devices = []
     if platform.system() == "Linux":
         seen = set()
@@ -48,11 +48,21 @@ def list_devices(ffmpeg="ffmpeg", allow_test=False):
         except (OSError, subprocess.TimeoutExpired):
             pass
     if allow_test:
-        devices.append({"identifier": "testsrc2", "path": "testsrc2",
-                        "label": "FFmpeg synthetic test pattern", "kind": "lavfi"})
+        for number in range(1, test_source_count + 1):
+            suffix = "" if number == 1 else f"-{number}"
+            label_suffix = "" if number == 1 else f" {number}"
+            devices.append({"identifier": "testsrc2" + suffix, "path": "testsrc2",
+                            "label": "FFmpeg synthetic test pattern" + label_suffix, "kind": "lavfi"})
     return devices
 
-def build_command(ffmpeg, camera, device, rtsp_url=None):
+ENCODERS = ("libx264", "h264_nvenc")
+V4L2_INPUT_FORMATS = ("", "mjpeg")
+# CBR needs an explicit target; used for NVENC when the camera has no bitrate set.
+NVENC_DEFAULT_KBPS = 4000
+
+def build_command(ffmpeg, camera, device, rtsp_url=None, encoder="libx264", v4l2_input_format=""):
+    if encoder not in ENCODERS or v4l2_input_format not in V4L2_INPUT_FORMATS:
+        raise ValueError("Unsupported encoder configuration")
     width, height, fps = camera["width"], camera["height"], camera["fps"]
     size = f"{width}x{height}"
     args = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "warning",
@@ -60,7 +70,7 @@ def build_command(ffmpeg, camera, device, rtsp_url=None):
     if device["kind"] == "lavfi":
         args += ["-re", "-f", "lavfi", "-i", f"testsrc2=size={size}:rate={fps}"]
     elif device["kind"] == "v4l2":
-        args += ["-f", "v4l2", "-framerate", str(fps), "-video_size", size,
+        args += ["-f", "v4l2"] + (["-input_format", "mjpeg"] if v4l2_input_format == "mjpeg" else []) + ["-framerate", str(fps), "-video_size", size,
                  "-i", device["path"]]
     elif device["kind"] == "dshow":
         args += ["-f", "dshow", "-framerate", str(fps), "-video_size", size,
@@ -68,6 +78,18 @@ def build_command(ffmpeg, camera, device, rtsp_url=None):
     else:
         raise ValueError("Unsupported capture device")
     gop = camera["gop_size"] or fps
+    if encoder == "h264_nvenc":
+        # Explicit opt-in only; no CPU fallback. A missing GPU makes FFmpeg exit
+        # and surfaces through the normal capture error states.
+        rate = str(camera["bitrate_kbps"] or NVENC_DEFAULT_KBPS) + "k"
+        return args + [
+            "-an", "-c:v", "h264_nvenc", "-preset", "p1", "-tune", "ull",
+            "-pix_fmt", "yuv420p", "-profile:v", "baseline", "-rc", "cbr",
+            "-b:v", rate, "-maxrate", rate, "-bufsize", rate,
+            "-g", str(gop), "-no-scenecut", "1", "-strict_gop", "1",
+            "-bf", "0", "-rc-lookahead", "0", "-delay", "0", "-zerolatency", "1",
+            "-f", "rtsp", "-rtsp_transport", "tcp",
+            rtsp_url or "rtsp://127.0.0.1:8554/" + camera["stream_path"]]
     args += ["-an", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
              "-pix_fmt", "yuv420p", "-profile:v", "baseline", "-g", str(gop),
              "-keyint_min", str(gop), "-sc_threshold", "0", "-bf", "0"]
@@ -79,10 +101,14 @@ def build_command(ffmpeg, camera, device, rtsp_url=None):
     return args
 
 class CaptureManager:
-    def __init__(self, log_dir, ffmpeg="ffmpeg", allow_test=False):
+    def __init__(self, log_dir, ffmpeg="ffmpeg", allow_test=False, encoder="libx264",
+                 v4l2_input_format="", test_source_count=1):
         self.log_dir = Path(log_dir)
         self.ffmpeg = ffmpeg
         self.allow_test = allow_test
+        self.encoder = encoder
+        self.v4l2_input_format = v4l2_input_format
+        self.test_source_count = test_source_count
         self.lock = threading.RLock()
         self.processes = {}
         self.started = {}
@@ -90,7 +116,7 @@ class CaptureManager:
         self.progress = {}
 
     def devices(self):
-        return list_devices(self.ffmpeg, self.allow_test)
+        return list_devices(self.ffmpeg, self.allow_test, self.test_source_count)
 
     def start(self, camera):
         cid = camera["id"]
@@ -108,7 +134,7 @@ class CaptureManager:
                 self.log_dir.mkdir(parents=True, exist_ok=True)
                 with (self.log_dir / f"capture-{cid}.log").open("ab") as out:
                     self.processes[cid] = subprocess.Popen(
-                        build_command(self.ffmpeg, camera, device),
+                        build_command(self.ffmpeg, camera, device, None, self.encoder, self.v4l2_input_format),
                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=out,
                         shell=False, text=True, errors="replace", bufsize=1)
                 self.started[cid] = time.monotonic()

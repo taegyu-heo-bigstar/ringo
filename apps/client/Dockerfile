@@ -39,5 +39,6 @@ COPY --from=assets /build/apps/client/dist/ /usr/share/nginx/html/
 RUN mkdir -p /run/ringo-serve/private /run/ringo-api \
     && chmod 0700 /run/ringo-serve/private \
     && nginx -t -c /etc/nginx/nginx.docker.conf \
-    && nginx -t -c /etc/nginx/nginx.local.docker.conf
+    && nginx -t -c /etc/nginx/nginx.local.docker.conf \
+    && nginx -t -c /etc/nginx/nginx.local.webrtc.docker.conf
 ENTRYPOINT ["/bin/sh", "/usr/local/bin/ringo-gateway"]

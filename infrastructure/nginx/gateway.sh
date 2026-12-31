@@ -6,8 +6,28 @@ if [ "${SNR_WATARI:-0}" = 1 ] && [ "${SNR_HOST_INGRESS:-0}" = 1 ]; then
     exit 1
 fi
 
+# Experimental WebRTC playback exists only for same-workstation local development.
+webrtc="${SNR_WEBRTC:-0}"
+case "$webrtc" in
+    0|1) ;;
+    *)
+        echo 'SNR_WEBRTC must be 0 or 1' >&2
+        exit 1
+        ;;
+esac
+if [ "$webrtc" = 1 ]; then
+    if [ "${SNR_LOCAL_DEV:-0}" != 1 ] || [ "${SNR_WATARI:-0}" != 0 ] ||
+       [ "${SNR_HOST_INGRESS:-0}" != 0 ]; then
+        echo 'SNR_WEBRTC=1 requires SNR_LOCAL_DEV=1 without Watari or host publishing' >&2
+        exit 1
+    fi
+fi
+
 case "${SNR_LOCAL_DEV:-0}:${SNR_WATARI:-0}" in
     1:0)
+        if [ "$webrtc" = 1 ]; then
+            exec nginx -c /etc/nginx/nginx.local.webrtc.docker.conf -g 'daemon off;'
+        fi
         exec nginx -c /etc/nginx/nginx.local.docker.conf -g 'daemon off;'
         ;;
     0:0|0:1)

@@ -26,12 +26,16 @@ logger = logging.getLogger(__name__)
 def create_app(settings=None, capture=None):
     settings = settings or Settings.from_env()
     store = Store(settings.db_path)
-    capture = capture or CaptureManager(settings.log_dir, settings.ffmpeg, settings.allow_test_source)
+    capture = capture or CaptureManager(
+        settings.log_dir, settings.ffmpeg, settings.allow_test_source,
+        encoder=settings.video_encoder, v4l2_input_format=settings.v4l2_input_format,
+        test_source_count=settings.test_source_count,
+    )
     control_lock = threading.RLock()
     faults = FaultManager(settings.log_dir)
     crypto = CryptoService(settings, faults, DeviceAccess(store))
     supervisor = Supervisor(store, capture, faults, control_lock, settings.db_path.parent)
-    protocols = [settings.hls_protocol] + (["WebRTC"] if settings.webrtc else [])
+    protocols = ["WebRTC", settings.hls_protocol] if settings.webrtc else [settings.hls_protocol]
     cameras = camera_service(store,capture,settings,supervisor,control_lock)
     sessions = session_service(store,settings,faults,control_lock,protocols,cameras,crypto.access)
 

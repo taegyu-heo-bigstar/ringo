@@ -53,6 +53,8 @@ SNR_CAMERA_DEVICE=/dev/video0
 
 기본 예제는 fail-closed(로컬 모드 OFF, 원격 계정/Origin 미설정 시 백엔드 시작 거부)다. 로컬 개발 모드를 Serve에 노출하지 않는다. 원격 모드는 [운영 가이드](operation.ko.md) 참조.
 
+같은 Linux PC에서 저지연으로 재생하거나 NVIDIA 인코딩을 시험하려면 [로컬 WebRTC 가이드](webrtc-local.ko.md)를 참조한다.
+
 ## 독립 빌드
 
 ```bash

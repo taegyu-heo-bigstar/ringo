@@ -5,7 +5,7 @@ import {CLIENT_CODES,CATALOG} from "../dist/js/contracts/fault-codes.js";
 import {api,ApiError} from "../src/api/http-client.js";
 import {formatTime,duration} from "../src/views/death-note.js";
 import {HlsPlayer} from "../src/players/hls-player.js";
-import {WebRTCPlayer} from "../src/players/webrtc-player.js";
+import {WebRTCPlayer,resolveWhepSession} from "../src/players/webrtc-player.js";
 import {versionDrift} from "../src/views/diagnostics.js";
 
 test("gateway header and build metadata follow VERSION", async () => {
@@ -45,6 +45,19 @@ test("API preserves same-origin route and JSON write",async t=>{
     assert.deepEqual(await api("/sessions/abc/heartbeat",{method:"POST"}),{status:"ACTIVE"});
     globalThis.fetch=async ()=>new Response(JSON.stringify({detail:"Session already closed"}),{status:409});
     await assert.rejects(()=>api("/sessions/abc/heartbeat",{method:"POST"}),e=>e instanceof ApiError&&e.status===409);
+});
+
+test("WHEP session location stays same-origin and camera-endpoint scoped",()=>{
+    const target=new URL("https://ringo.test/streams/cam1/whep");
+    const expected="https://ringo.test/streams/cam1/whep/abc-123";
+    for (const header of ["whep/abc-123","/streams/cam1/whep/abc-123",expected]) {
+        assert.equal(resolveWhepSession(header,target),expected);
+    }
+    for (const header of [null,"","https://evil.test/streams/cam1/whep/abc","//evil.test/cam1/whep/abc",
+        "/streams/cam2/whep/abc","/cam1/whep/abc","/streams/cam1/whep/session/abc",
+        "/streams/cam1/whep/abc?unexpected=1","/streams/cam1/whep/%2e%2e/x","/streams/cam1/whep"]) {
+        assert.throws(()=>resolveWhepSession(header,target));
+    }
 });
 
 test("view formatting and player modules remain independent",()=>{

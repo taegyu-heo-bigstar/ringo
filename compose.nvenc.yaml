@@ -1,0 +1,11 @@
+# Opt-in NVIDIA hardware encoding overlay. Requires the NVIDIA Container Toolkit.
+#   docker compose -f compose.yaml -f compose.nvenc.yaml up -d
+# Without this overlay no GPU is attached and the encoder stays libx264.
+services:
+  backend:
+    gpus: all
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: "video,compute,utility"
+      SNR_VIDEO_ENCODER: "h264_nvenc"
+      # Optional, Linux V4L2 devices only: set to mjpeg for UVC cameras that offer it.
+      SNR_V4L2_INPUT_FORMAT: "${SNR_V4L2_INPUT_FORMAT:-}"
